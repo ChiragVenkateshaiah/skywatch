@@ -301,6 +301,21 @@ class TestSpans:
         tool = dict(opened)["tool search_docs"].attrs
         assert tool["args"] == '{"query": "model issues"}' and tool["sources"] == ["RUNBOOKS.md §Incident"]
 
+    def test_live_tool_evidence_waives_a_missing_citation(self):
+        docs = {"columns": ["source", "text"], "rows": [["RUNBOOKS.md §Incident", "Check model health."]],
+                "row_count": 1}
+
+        def execute(name, args):
+            return docs if name == "search_docs" else PICTURE
+
+        answer = _text_msg("Start with the arrival picture, then check model health.")
+        both = run_turn("Where should I look first?", tools=TOOLS, execute=execute,
+                        llm=FakeLLM(_tool_msg(("search_docs", {"query": "x"}), ("arrival_picture", {})), answer))
+        assert both.check.passed and both.source == "llm" and not both.repaired
+        docs_only = run_turn("Where should I look first?", tools=TOOLS, execute=execute,
+                             llm=FakeLLM(_tool_msg(("search_docs", {"query": "x"})), dict(answer), dict(answer)))
+        assert docs_only.repaired and docs_only.source == "fallback"
+
     def test_default_span_is_a_no_op(self):
         turn, _ = _run(_text_msg("I can answer questions about KATL arrivals."))
         assert turn.source == "llm"

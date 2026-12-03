@@ -107,3 +107,11 @@ Entry gate (roadmap): CHAT-1 golden set ≥ 90% on three consecutive runs — me
   after the repair (fallback shown). doc-01–06 alone, the day before: 4/6 (doc-05 a text tool call
   twice, doc-06 no tool call). Next for doc-05: a prompt rule or a lighter citation rule when a
   live tool also answers — not a retrieval change.
+- **2026-12-03 — doc-05 fix, `chat-v2.2.3` (unit-tested; live check pending).** When `search_docs`
+  returned passages **and** the model itself called a live tool (not the prefetched snapshot) that
+  returned a result, a missing citation no longer fails the check; a citation of a file
+  `search_docs` did not return still fails (`citation_problems(live_evidence=…)`). Tests:
+  `tests/test_docs_index.py`, `tests/test_chat.py`. The golden-set re-run waits: the SQL
+  warehouse would not start ("Cannot create the resource", probably the daily quota). Run
+  `scripts/eval_chat.py --only doc-05 --force` three times, then a full run, before deploying.
+
