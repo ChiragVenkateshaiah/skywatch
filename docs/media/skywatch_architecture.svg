@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1780 960" width="1780" height="960" font-family="Inter, 'SF Pro Display', 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="8" stdDeviation="11" flood-color="#4f5fc4" flood-opacity=".17"/></filter>
+<filter id="sh2" x="-30%" y="-60%" width="160%" height="240%"><feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#4f5fc4" flood-opacity=".16"/></filter>
+<radialGradient id="bg" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#e4e6ff"/><stop offset="1" stop-color="#d8dbfa"/></radialGradient>
+</defs>
+<rect width="1780" height="960" rx="30" fill="url(#bg)"/>
+<text x="60" y="70" font-size="30" font-weight="700" fill="#171b34" text-anchor="start" letter-spacing="0">SkyWatch</text>
+<text x="60" y="98" font-size="16" font-weight="500" fill="#8a90a8" text-anchor="start" letter-spacing="0">Arrival Manager for Atlanta (KATL) on Databricks Free Edition</text>
+<rect x="40" y="314" width="240" height="76" rx="20" fill="#fff" filter="url(#sh)"/>
+<circle cx="80" cy="352" r="17" fill="#2f6df6" opacity="1"/>
+<path d="M73,358 a9,9 0 0 1 9,-9 M73,358 a15,15 0 0 1 15,-15" stroke="#fff" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74" cy="358" r="1.8" fill="#fff"/>
+<text x="112" y="350" font-size="20" font-weight="600" fill="#171b34" text-anchor="start" letter-spacing="0">adsb.lol</text>
+<text x="112" y="372" font-size="13.5" font-weight="500" fill="#8a90a8" text-anchor="start" letter-spacing="0">Live ADS-B, polled</text>
+<rect x="40" y="424" width="240" height="76" rx="20" fill="#fff" filter="url(#sh)"/>
+<circle cx="80" cy="462" r="17" fill="#8b5cf6" opacity="1"/>
+<path d="M72,455 h16 M72,462 h16 M72,469 h16" stroke="#fff" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="112" y="460" font-size="20" font-weight="600" fill="#171b34" text-anchor="start" letter-spacing="0">readsb-hist</text>
+<text x="112" y="482" font-size="13.5" font-weight="500" fill="#8a90a8" text-anchor="start" letter-spacing="0">Monthly archive</text>
+<rect x="40" y="534" width="240" height="76" rx="20" fill="#fff" filter="url(#sh)"/>
+<rect x="40" y="534" width="240" height="76" rx="20" fill="none" stroke="#6f7bd0" stroke-width="1.6" stroke-dasharray="6 5" opacity=".7"/>
+<circle cx="80" cy="572" r="17" fill="#9aa3c7" opacity="0.55"/>
+<path d="M72,577 a5,5 0 0 1 1,-9.5 a7,7 0 0 1 13,1.5 a4,4 0 0 1 0,8 z" stroke="#fff" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="112" y="570" font-size="20" font-weight="600" fill="#5b6185" text-anchor="start" letter-spacing="0">METAR weather</text>
+<text x="112" y="592" font-size="13.5" font-weight="500" fill="#8a90a8" text-anchor="start" letter-spacing="0">Planned (Arc 1)</text>
+<path d="M280,352 H308 a22,22 0 0 1 22,22 V462" fill="none" stroke="#6f7bd0" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+<path d="M280,572 H308 a22,22 0 0 0 22,-22 V462" fill="none" stroke="#6f7bd0" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+<path d="M280,462 H514" fill="none" stroke="#6f7bd0" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+<rect x="350.0" y="444.0" width="150" height="36" rx="18.0" fill="#fff" filter="url(#sh2)"/>
+<text x="425" y="467.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Auto Loader</text>
+<rect x="515" y="342" width="230" height="240" rx="45" fill="#ffffff55" stroke="#aeb6ee" stroke-width="1.6" opacity="0.55"/>
+<rect x="522" y="349" width="216" height="226" rx="38" fill="none" stroke="#aeb6ee" stroke-width="1.6" opacity="0.95"/>
+<rect x="530" y="357" width="200" height="210" rx="26" fill="#fff" filter="url(#sh)"/>
+<text x="630" y="430" font-size="32" font-weight="700" fill="#3b3fa6" text-anchor="middle" letter-spacing="-0.4">Medallion</text>
+<text x="630" y="462" font-size="17" font-weight="600" fill="#171b34" text-anchor="middle" letter-spacing="0">Lakeflow pipeline</text>
+<text x="630" y="490" font-size="14" font-weight="500" fill="#8a90a8" text-anchor="middle" letter-spacing="0">Bronze → Silver → Gold</text>
+<rect x="556" y="512" width="148" height="30" rx="15" fill="#f1f3ff"/>
+<circle cx="574" cy="527" r="9" fill="#12b5a3" opacity="1"/>
+<path d="M574,519 l9,15 h-18 z" stroke="#fff" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="590" y="531.5" font-size="11.5" font-weight="600" fill="#171b34" text-anchor="start" letter-spacing="0">Delta · Unity Catalog</text>
+<path d="M745,462 H818 a22,22 0 0 0 22,-22 V282 a22,22 0 0 1 22,-22 H1040" fill="none" stroke="#6f7bd0" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+<path d="M745,462 H818 a22,22 0 0 1 22,22 V643 a22,22 0 0 0 22,22 H1040" fill="none" stroke="#6f7bd0" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+<rect x="863.0" y="242.0" width="150" height="36" rx="18.0" fill="#fff" filter="url(#sh2)"/>
+<text x="938" y="265.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Train + register</text>
+<rect x="863.0" y="647.0" width="150" height="36" rx="18.0" fill="#fff" filter="url(#sh2)"/>
+<text x="938" y="670.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Tools over MCP</text>
+<rect x="1040" y="100" width="280" height="320" rx="26" fill="#fff" filter="url(#sh)"/>
+<circle cx="1180" cy="142" r="19" fill="#3b3fa6" opacity="1"/>
+<path d="M1173,149 v-6 M1180,149 v-14 M1187,149 v-9" stroke="#fff" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1180" y="194" font-size="26" font-weight="650" fill="#171b34" text-anchor="middle" letter-spacing="0">Models</text>
+<text x="1180" y="220" font-size="14.5" font-weight="500" fill="#8a90a8" text-anchor="middle" letter-spacing="0">MLflow · Unity Catalog</text>
+<rect x="1060" y="240" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1119.0" y="262.62" font-size="13.2" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">M1 · LightGBM</text>
+<rect x="1182" y="240" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1241.0" y="262.62" font-size="13.2" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">M2 · Climatology</text>
+<rect x="1060" y="284" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1119.0" y="307.075" font-size="14.5" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">M3 · Rules</text>
+<rect x="1182" y="284" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1241.0" y="307.075" font-size="14.5" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Hyperopt</text>
+<rect x="1060" y="328" width="240" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1180.0" y="351.075" font-size="14.5" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">@champion · @challenger</text>
+<rect x="1060" y="372" width="240" height="36" rx="12" fill="#f1f3ff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1180.0" y="395.075" font-size="14.5" font-weight="600" fill="#171b34" text-anchor="middle" letter-spacing="0">Promotion gate · audited</text>
+<rect x="1040" y="520" width="280" height="290" rx="26" fill="#fff" filter="url(#sh)"/>
+<circle cx="1180" cy="562" r="19" fill="#ff3621" opacity="1"/>
+<path d="M1171,555 h18 v11 h-10 l-5,5 v-5 h-3 z" stroke="#fff" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1180" y="614" font-size="26" font-weight="650" fill="#171b34" text-anchor="middle" letter-spacing="0">AI agent</text>
+<text x="1180" y="640" font-size="14.5" font-weight="500" fill="#8a90a8" text-anchor="middle" letter-spacing="0">Llama 4 · UC functions</text>
+<rect x="1060" y="660" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1119.0" y="683.075" font-size="14.5" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Grounding</text>
+<rect x="1182" y="660" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1241.0" y="683.075" font-size="14.5" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Citations</text>
+<rect x="1060" y="704" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1119.0" y="727.075" font-size="14.5" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Golden 43/44</text>
+<rect x="1182" y="704" width="118" height="36" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1241.0" y="727.075" font-size="14.5" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">chat_audit</text>
+<rect x="1060" y="748" width="240" height="36" rx="12" fill="#f1f3ff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1180.0" y="771.075" font-size="14.5" font-weight="600" fill="#171b34" text-anchor="middle" letter-spacing="0">MLflow traces · turn_id</text>
+<path d="M1320,260 H1428 a22,22 0 0 1 22,22 V440 a22,22 0 0 0 22,22 H1540" fill="none" stroke="#6f7bd0" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+<path d="M1320,665 H1428 a22,22 0 0 0 22,-22 V484 a22,22 0 0 1 22,-22" fill="none" stroke="#6f7bd0" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+<rect x="1540" y="262" width="200" height="400" rx="28" fill="#fff" filter="url(#sh)"/>
+<text x="1640" y="312" font-size="24" font-weight="650" fill="#171b34" text-anchor="middle" letter-spacing="0">Serve</text>
+<rect x="1560" y="342" width="160" height="42" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1640.0" y="368.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Databricks App</text>
+<rect x="1560" y="402" width="160" height="42" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1640.0" y="428.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">AI/BI Dashboard</text>
+<rect x="1560" y="462" width="160" height="42" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1640.0" y="488.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Chat page</text>
+<rect x="1560" y="522" width="160" height="42" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1640.0" y="548.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Genie space</text>
+<rect x="1560" y="582" width="160" height="42" rx="12" fill="#fff" stroke="#dfe2f6" stroke-width="1.2"/>
+<text x="1640.0" y="608.25" font-size="15" font-weight="500" fill="#171b34" text-anchor="middle" letter-spacing="0">Ops briefing</text>
+<rect x="40" y="850" width="1700" height="62" rx="31" fill="#fff" filter="url(#sh)"/>
+<text x="390" y="887" font-size="17" font-weight="600" fill="#171b34" text-anchor="middle" letter-spacing="0">Lakeflow refresh job · 9 tasks · ~8 min</text>
+<rect x="745" y="866" width="2" height="30" rx="1" fill="#dfe2f6"/>
+<text x="1243" y="887" font-size="17" font-weight="600" fill="#171b34" text-anchor="middle" letter-spacing="0">CI · staging · drift monitoring · retraining · golden-set evaluation</text>
+</svg>

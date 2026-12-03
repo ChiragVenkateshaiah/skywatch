@@ -92,6 +92,10 @@ that on evidence rather than shipping a weak model is itself part of the story â
 
 ## Architecture
 
+![SkyWatch architecture: sources, medallion pipeline, models with a promotion gate, AI agent, serving](docs/media/skywatch_architecture.png)
+
+The detailed data flow, table by table:
+
 ```mermaid
 flowchart TD
     subgraph SRC[" Data sources "]
