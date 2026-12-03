@@ -132,7 +132,9 @@ with right:
 next3h = float(fc["predicted_mean"].sum()) if not fc.empty else float("nan")
 capacity_3h = AAR_PER_HOUR * len(fc) / 4 if not fc.empty else float("nan")
 peak_i = int(fc["predicted_mean"].values.argmax()) if not fc.empty else None
-headroom = AAR_PER_BIN - float(fc["predicted_mean"].iloc[peak_i]) if peak_i is not None else float("nan")
+# same rounding as the ops briefing (src/lib/briefing.py): round the peak first, then subtract
+headroom = (round(AAR_PER_BIN - round(float(fc["predicted_mean"].iloc[peak_i]), 1), 1)
+            if peak_i is not None else float("nan"))
 n_kind = flags["kind"].value_counts().to_dict() if not flags.empty else {}
 
 k1, k2, k3, k4 = st.columns(4)
