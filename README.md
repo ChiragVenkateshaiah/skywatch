@@ -10,7 +10,10 @@ It turns the free ADS-B transponder stream into per-flight touchdown predictions
 arrival-demand forecast, rule-based irregularity flags, and an AI assistant that has to show its
 work — served through a Databricks App and an AI/BI dashboard.
 
-> **2-minute silent walkthrough:** *add the video link here after posting.*
+[![SkyWatch — 2-minute silent walkthrough](docs/media/skywatch_video_thumb.png)](docs/media/SkyWatch_showcase.mp4)
+
+**2-minute silent walkthrough:** [watch the video](docs/media/SkyWatch_showcase.mp4) (2:18, captions, no sound) —
+the dashboard, MLflow runs, the model registry, the promotion gate, the chat agent, and the refresh job.
 
 ## Results at a glance
 
