@@ -1,0 +1,124 @@
+# SkyWatch — Arc 1: weather for Model 1
+
+Started 2026-12-04, after Arc 0 (launch). Roadmap items: **DATA-3** (more days) → **M1-WX**
+(weather features) → the promotion gate decides. M2 (demand) gets a weather covariate only if M1
+shows a signal (§7). Ranking and triggers live in `docs/CAPABILITIES_ROADMAP.md`; this file is
+the executable plan and, at the bottom, the progress log.
+
+## 1. Why
+
+Model 1 predicts minutes-to-touchdown with MAE 1.14 min against a 5.85 min baseline. Its blind
+spot is known and documented (`docs/MODEL_CARDS.md`): every training day is a clear-weather day,
+so the model has never seen what wind, low visibility or a low ceiling do to an approach. Real
+arrivals slow down in bad weather. Weather is the most natural feature to add, and hiring
+managers ask the same question about any ETA model: *"did you try weather, and how do you know it
+helped?"*
+
+The goal is **not** "make the number smaller". It is a fair, controlled experiment through the
+existing promotion gate. A HOLD ("weather did not help on this data, and here is why") is a
+complete, documented result, as in the Transformer arc (`docs/M1_TRANSFORMER_PLAN.md`).
+
+## 2. Checked live before writing this plan (2026-12-04)
+
+| Question | Result |
+|---|---|
+| Does the roadmap's source, `aviationweather.gov`, give METAR **history**? | **No.** `…/api/data/metar?ids=KATL&date=20260901_120000Z` returns `Invalid value for date`; the API serves recent observations only. It is fine for the **live** path. |
+| Is there a free, keyless METAR **history**? | **Yes.** The Iowa Environmental Mesonet ASOS archive (`mesonet.agron.iastate.edu/cgi-bin/request/asos.py`) returned the real KATL reports for 2026-09-01 (hourly plus specials: wind, visibility, sky cover and ceiling, raw METAR). Free to use; cite the source. |
+| Do the new ADS-B days exist? | **Yes.** `readsb-hist` has 2026-11-01 and 2026-12-01 (HTTP 200), plus 2026-10-01. |
+| Is there real weather to learn from today? | KATL reported `-RA BR` (light rain, mist) at 10:00 UTC on 2026-12-04, so the live path will meet non-clear conditions. |
+
+Consequence for the roadmap: **M1-WX's training source is the Iowa archive; aviationweather.gov is
+only the live source.** (Roadmap row to be corrected once PR #63 is merged.)
+
+## 3. Honest expectation
+
+The training days are the 1st of each month. If most of them are clear, weather features will have
+little variance to learn from, and the likely result is **HOLD** (no gain beyond the noise band).
+So the plan measures that first and decides what to claim:
+
+- **Step 0 reports the weather mix of the training days before any model work** (share of
+  VFR / MVFR / IFR hours, wind and visibility spread). If almost every arrival is VFR, the plan
+  still runs (it is cheap) but the write-up says plainly that the data cannot show the effect.
+- The two new days (November, December) may add bad-weather examples. Whether they do is
+  checked, not assumed.
+
+## 4. Design
+
+**Weather table.** `skywatch.stream.silver_metar` — one row per METAR/SPECI: `obs_ts`, wind
+direction / speed / gust (kt), visibility (sm), lowest ceiling (ft), flight category
+(VFR / MVFR / IFR / LIFR), precipitation flag, raw text. Written from the Iowa archive by a local
+script (like `backfill_local.py`: off-platform download, small upload); the live scorer appends
+from aviationweather.gov.
+
+**Features added to Model 1** (all derived from the latest METAR **at or before** the position
+report, never after — no leakage; reports older than 90 min count as missing):
+
+| Feature | Meaning |
+|---|---|
+| `wx_wind_kt`, `wx_gust_kt` | surface wind speed and gust |
+| `wx_headwind_kt`, `wx_crosswind_kt` | wind components against the runway heading (KATL's runways are 08–10 and 26–28, so about 090° / 270°; the exact runway in use is not known per aircraft, so the components use the nearer of the two) |
+| `wx_vis_sm` | visibility |
+| `wx_ceiling_ft` | lowest broken/overcast layer (a large value when clear) |
+| `wx_ifr` | 1 when the flight category is IFR or LIFR |
+| `wx_age_min` | age of the METAR used (a quality flag the model may use) |
+
+Missing weather stays NaN (LightGBM handles it) and is counted in the run's metrics.
+`src/eta_features.py` remains the one shared feature module for training and scoring, so the
+train/serve parity assertion covers the new columns.
+
+**The experiment is a three-way comparison**, so that "more data" and "weather" are not mixed:
+
+| Model | Days | Features |
+|---|---|---|
+| A — champion (v9) | existing | 18 current |
+| B — retrained, no weather | existing + Nov + Dec | 18 current |
+| C — retrained, weather | existing + Nov + Dec | 18 current + weather |
+
+C vs B is the weather effect. B vs A is the data effect. All three are scored on the **same
+held-out day** with the same MAE-by-distance-band report; the existing gate
+(`evaluate_gate`, `promotion_audit`) judges C against the champion, and the ablation table goes
+into the model card.
+
+## 5. Steps
+
+| # | Step | Where / cost | Done when |
+|---|---|---|---|
+| 0 | Download METAR for every training day from the Iowa archive; profile the weather mix | local, no Databricks quota | a table of VFR / MVFR / IFR share per day, in this file's log |
+| 1 | **DATA-3:** `backfill_local.py --dates 2026-11-01,2026-12-01`; upload to the Volume; `skywatch_medallion` full refresh; `skywatch_gold` | local download + a medallion run (the costly step on Free Edition) | `silver_positions` has the two new days; the arrival count is logged |
+| 2 | `scripts/metar_local.py` → `silver_metar` (Delta); unit tests for the as-of join and the wind components (no Spark needed for the pure functions) | local + one small upload | the table covers all training days; join coverage reported |
+| 3 | Add the weather features to `src/eta_features.py` (+ tests); train B and C through `skywatch_train_eta` (a `use_weather` flag), same split | one train job each (Hyperopt, 24 trials) | both runs in MLflow with identical settings except the flag |
+| 4 | Gate: `skywatch_promote_eta` for C; read the audit row | one short job | a `promotion_audit` row, PROMOTE or HOLD, with reasons |
+| 5 | Live path (only if C is promoted): METAR fetch in the scoring job, `silver_metar` append, parity check, App caption shows the weather used | small | one scored run with `wx_age_min` filled |
+| 6 | Write-up: model card section, `docs/LESSONS.md`, README results row, new video clip + post | local | merged |
+
+Run steps in order; stop and report after step 0 and after step 4.
+
+## 6. Decision rules (written before the results)
+
+- **PROMOTE C** only through the existing gate. In addition, the write-up claims a weather effect
+  only if C beats **B** (not just A) by more than the gate's noise band on the same test day.
+- **HOLD C** if it does not beat B beyond the noise band. The result is documented with the
+  weather-mix table from step 0 as the likely reason, and the weather table and feature code stay
+  in the repo (they cost nothing to serve while the flag is off).
+- **No cherry-picking:** one Hyperopt budget (24 trials) for B and C; no extra search for C.
+
+## 7. Out of scope (documented, not started)
+
+- **M2 weather covariate and Chronos fine-tuning (M2-FT):** only if step 4 shows M1 benefits.
+- **Learned Model 3 / more holding labels (M3-LBL):** still waits for label volume.
+- **Weather in the chat tools:** a `get_weather` tool is a small follow-up once the table exists.
+- **TAF / forecast weather:** M1 only needs current conditions.
+
+## 8. Risks
+
+| Risk | Handling |
+|---|---|
+| The training days are almost all clear, so nothing can be learned | Measured in step 0; reported honestly; HOLD is acceptable |
+| Time-join leakage (a METAR after the report) | the join takes only `obs_ts <= snapshot_ts`; a unit test with a METAR one minute later |
+| Free Edition quota (full medallion refresh, two trainings) | steps are separated; each stops by itself; check the warehouse state before step 1 |
+| IEM service limits | one request per day range, cached to local CSV; credit the source in `README.md` |
+| The live METAR fetch fails | the feature is NaN and `wx_age_min` marks it; the turn is not blocked |
+
+## 9. Progress log
+
+*(empty — step 0 is next)*
