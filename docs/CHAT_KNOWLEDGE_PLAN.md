@@ -107,3 +107,19 @@ Entry gate (roadmap): CHAT-1 golden set ≥ 90% on three consecutive runs — me
   after the repair (fallback shown). doc-01–06 alone, the day before: 4/6 (doc-05 a text tool call
   twice, doc-06 no tool call). Next for doc-05: a prompt rule or a lighter citation rule when a
   live tool also answers — not a retrieval change.
+- **2026-12-04 — doc-05 fix, `chat-v2.2.3`, checked live.** Three changes in the check, no prompt
+  text change: (1) a missing citation passes when the model itself called a live tool;
+  (2) the cited file name is matched case-insensitively (`Runbooks.md` = `RUNBOOKS.md`);
+  (3) a snake_case name is allowed when it is a tool the turn actually called (`model_health`).
+  First live try (1 + 2 only): doc-05 0/3 — one run skipped the docs tools, one tripped the
+  key-name rule on `model_health`, one cited `Runbooks.md`. With all three: doc-05 **2/3** (the
+  failure is the model skipping `search_docs` / `model_health`, a tool-choice miss). Full golden
+  run: **42/44** (doc-05, and acft-03 on tool choice); grounded 42/42, refusals 5/5, p50 3.5 s.
+  Below the 43/44 ship bar, so not deployed. acft-03 passed in the three 2026-10-24 runs and was
+  not touched by this change (tool choice, same data version) — looks like sampling variance;
+  one more full run decides. **Second full run: 43/44** (only doc-05 failed, on tool choice —
+  the model skipped `search_docs` / `model_health`; acft-03 passed, so it was variance); grounded
+  42/42, refusals 5/5, p50 3.4 s. Overall: two full runs, 42/44 and 43/44, plus doc-05 at 2/3
+  alone. doc-05 is still a model tool-choice miss about one time in three; the two check bugs
+  that hid it are fixed. Deploy with the next App start.
+

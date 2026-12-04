@@ -41,7 +41,7 @@ MAX_ROUNDS = 4          # tool rounds + the final answer, including one nudge / 
 MAX_WORDS = 160
 MAX_ROWS = 25
 RESULT_CHARS = 6000
-PROMPT_VERSION = "chat-v2.2.2"   # 2.1: live snapshot (roadmap OPT-1); 2.2: search_docs (CHAT-2); 2.2.2: + the question
+PROMPT_VERSION = "chat-v2.2.3"   # 2.1: live snapshot (roadmap OPT-1); 2.2: search_docs (CHAT-2); 2.2.2: + the question; 2.2.3: no citation needed with live evidence, citation case-insensitive, called tool names allowed
 
 SYSTEM_PROMPT = """You are SkyWatch, an arrival-management assistant for Atlanta airport (KATL).
 You answer questions about the live arrival picture and about SkyWatch's three models:
@@ -325,9 +325,12 @@ def run_turn(
 
         with span("check", "PARSER") as sp:
             allowed = grounding.harvest([c.result for c in turn.calls if c.result is not None]).merge(base)
-            turn.check = grounding.check_text(text, allowed, MAX_WORDS, source="tool results")
+            turn.check = grounding.check_text(text, allowed, MAX_WORDS, source="tool results",
+                                              tool_names={c.name for c in turn.calls})
+            live = any(c.name != "search_docs" and not c.prefetched and c.result is not None
+                       and c.error is None for c in turn.calls)
             cites = docs_index.citation_problems(text, [c.result for c in turn.calls if c.name == "search_docs"
-                                                         and isinstance(c.result, dict)])
+                                                         and isinstance(c.result, dict)], live_evidence=live)
             if cites:
                 turn.check = grounding.CheckResult(False, turn.check.reasons + cites)
             for trigger, required, instruction in MEANING_RULES:

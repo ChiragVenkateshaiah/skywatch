@@ -147,16 +147,23 @@ def embed_response(resp: dict[str, Any]) -> list[list[float]]:
 _CITE = re.compile(r"([A-Za-z0-9_]+\.md)(?:\s*§\s*([^)\];,\n]+))?")
 
 
-def citation_problems(answer: str, results: list[dict[str, Any]]) -> list[str]:
+def citation_problems(answer: str, results: list[dict[str, Any]], live_evidence: bool = False) -> list[str]:
     """When search_docs returned passages, the answer must cite at least one of them as
-    `FILE.md §Section`, and every file it cites must be among the returned sources."""
+    `FILE.md §Section`, and every file it cites must be among the returned sources.
+
+    `live_evidence`: the model also called a live data tool itself (e.g. model_health for "what
+    looks wrong?"). The answer may then rest on that tool alone, so a missing citation is
+    accepted; a citation of a file search_docs did not return still fails (roadmap doc-05)."""
     sources = [row[0] for r in results for row in r.get("rows") or []]
     if not sources:
         return []
     files = {s.split(" §")[0].split("/")[-1] for s in sources}
     cited = [m.group(1) for m in _CITE.finditer(answer)]
     if not cited:
+        if live_evidence:
+            return []
         return [f"cite the passage you used as FILE.md §Section, e.g. ({sources[0].split('/')[-1]})"]
-    bad = sorted({c for c in cited if c not in files})
+    known = {f.lower() for f in files}   # "Runbooks.md" is RUNBOOKS.md written with other letter case
+    bad = sorted({c for c in cited if c.lower() not in known})
     return [f"cited {c}, which search_docs did not return — cite one of: "
             + "; ".join(dict.fromkeys(s.split("/")[-1] for s in sources)) for c in bad]
