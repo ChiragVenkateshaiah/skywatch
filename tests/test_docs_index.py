@@ -124,6 +124,10 @@ class TestCitations:
         assert msg.startswith("cited RUNBOOKS.md, which search_docs did not return — cite one of: ")
         assert "MODEL_CARDS.md §Model 1 — Time-to-touchdown; LESSONS.md §Models" in msg
 
+    def test_citation_file_name_is_case_insensitive(self):
+        assert citation_problems("See Models (modelcards.md §x).", [{"rows": [["MODELCARDS.md §x", "t"]]}]) == []
+        assert citation_problems("Check Runbooks.md.", [{"rows": [["RUNBOOKS.md §Incident", "t"]]}]) == []
+
     def test_live_evidence_waives_only_a_missing_citation(self):
         assert citation_problems("Model 1 MAE drift is 0.4 min.", [RESULT], live_evidence=True) == []
         [msg] = citation_problems("Check (RUNBOOKS.md §Deploy).", [RESULT], live_evidence=True)

@@ -92,14 +92,15 @@ def harvest(evidence: Any, extra_numbers: Iterable[float] = ()) -> Allowed:
     return a
 
 
-def check_text(text: str, allowed: Allowed, max_words: int, source: str = "facts") -> CheckResult:
+def check_text(text: str, allowed: Allowed, max_words: int, source: str = "facts",
+               tool_names: frozenset[str] | set[str] = frozenset()) -> CheckResult:
     if not text or not text.strip():
         return CheckResult(False, ["empty text"])
     reasons = []
     words = len(text.split())
     if words > max_words:
         reasons.append(f"{words} words > {max_words}")
-    for key in sorted(set(KEY.findall(text))):
+    for key in sorted(set(KEY.findall(text)) - set(tool_names)):   # naming a tool that was called is fine
         reasons.append(f"key name {key} in text")
 
     rest = text

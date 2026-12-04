@@ -162,6 +162,7 @@ def citation_problems(answer: str, results: list[dict[str, Any]], live_evidence:
         if live_evidence:
             return []
         return [f"cite the passage you used as FILE.md §Section, e.g. ({sources[0].split('/')[-1]})"]
-    bad = sorted({c for c in cited if c not in files})
+    known = {f.lower() for f in files}   # "Runbooks.md" is RUNBOOKS.md written with other letter case
+    bad = sorted({c for c in cited if c.lower() not in known})
     return [f"cited {c}, which search_docs did not return — cite one of: "
             + "; ".join(dict.fromkeys(s.split("/")[-1] for s in sources)) for c in bad]

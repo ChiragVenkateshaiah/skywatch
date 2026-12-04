@@ -34,3 +34,12 @@ def test_full_timestamps_are_judged_by_hh_mm():
 def test_check_text_names_its_source():
     r = check_text("114 inbound", harvest({"n": "113"}), max_words=50, source="tool results")
     assert r.reasons == ["number 114 not in tool results"]
+
+
+def test_key_names_fail_unless_they_are_a_tool_that_was_called():
+    allowed = harvest({"n": "1"})
+    text = "Check model_health first."
+    assert check_text(text, allowed, 50).reasons == ["key name model_health in text"]
+    assert check_text(text, allowed, 50, tool_names={"model_health"}).passed
+    assert check_text("Look at peak_15min_headroom.", allowed, 50, tool_names={"model_health"}).reasons == [
+        "key name peak_15min_headroom in text"]

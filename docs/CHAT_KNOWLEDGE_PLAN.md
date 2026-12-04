@@ -107,11 +107,15 @@ Entry gate (roadmap): CHAT-1 golden set ≥ 90% on three consecutive runs — me
   after the repair (fallback shown). doc-01–06 alone, the day before: 4/6 (doc-05 a text tool call
   twice, doc-06 no tool call). Next for doc-05: a prompt rule or a lighter citation rule when a
   live tool also answers — not a retrieval change.
-- **2026-12-03 — doc-05 fix, `chat-v2.2.3` (unit-tested; live check pending).** When `search_docs`
-  returned passages **and** the model itself called a live tool (not the prefetched snapshot) that
-  returned a result, a missing citation no longer fails the check; a citation of a file
-  `search_docs` did not return still fails (`citation_problems(live_evidence=…)`). Tests:
-  `tests/test_docs_index.py`, `tests/test_chat.py`. The golden-set re-run waits: the SQL
-  warehouse would not start ("Cannot create the resource", probably the daily quota). Run
-  `scripts/eval_chat.py --only doc-05 --force` three times, then a full run, before deploying.
+- **2026-12-04 — doc-05 fix, `chat-v2.2.3`, checked live.** Three changes in the check, no prompt
+  text change: (1) a missing citation passes when the model itself called a live tool;
+  (2) the cited file name is matched case-insensitively (`Runbooks.md` = `RUNBOOKS.md`);
+  (3) a snake_case name is allowed when it is a tool the turn actually called (`model_health`).
+  First live try (1 + 2 only): doc-05 0/3 — one run skipped the docs tools, one tripped the
+  key-name rule on `model_health`, one cited `Runbooks.md`. With all three: doc-05 **2/3** (the
+  failure is the model skipping `search_docs` / `model_health`, a tool-choice miss). Full golden
+  run: **42/44** (doc-05, and acft-03 on tool choice); grounded 42/42, refusals 5/5, p50 3.5 s.
+  Below the 43/44 ship bar, so not deployed. acft-03 passed in the three 2026-10-24 runs and was
+  not touched by this change (tool choice, same data version) — looks like sampling variance;
+  one more full run decides.
 
