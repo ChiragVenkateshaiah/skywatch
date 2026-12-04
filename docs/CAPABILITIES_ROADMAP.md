@@ -83,11 +83,21 @@ HOLD is a complete, documented result (as in the M1 Transformer arc).
 3. **CHAT-1 + CHAT-EVAL-1** — one arc; the golden set is written before the prompt is tuned.
 4. **CHAT-2** ✅, **OPT-1** ✅ / **OPT-3** ✅ / **OPT-4** ✅, **OPT-2** ✅, then **CHAT-3** when its
    trigger fires.
-5. **P2 model items** as their triggers fire — the first is **DATA-3** with the 2026-11-01
-   monthly file; **AGENT-ML** with the first model item.
+5. **Arc 0 — launch** ✅ (2026-12-03/04): README with results table + demo video, architecture
+   diagram, SMALL-1, doc-05 check fixes (`chat-v2.2.3`, live 43/44).
+6. **Arc 1 — weather** (next): **DATA-3** (the 2026-11-01 and 2026-12-01 monthly files) → **M1-WX**
+   (METAR features for M1, M2 covariate) → gate decision (PROMOTE or HOLD, both documented).
+   **M2-FT** and **M3-LBL** ride on the same new days.
+7. **Arc 2 — experiment agent:** **AGENT-ML** (proposes, trains, gates, writes the audit; a human
+   approves any promotion), started once Arc 1 has a model item to try.
 
 Re-ranked 2026-10-21 after CHAT-2: no order change. Every P0 item is done; with OPT-2 done
 (2026-10-23) what is left is P1 CHAT-3 on its trigger and the P2 / P3 items on their triggers.
+
+Re-ranked 2026-12-04 after Arc 0: DATA-3's trigger has fired (two new monthly files), so the P2
+model items form Arc 1 in the order above, then Arc 2. CHAT-3 still waits for its trigger
+(`ask_genie` share of turns ≥ 20 %, not measured). Each arc ends with a short recorded video
+(`docs/media/SkyWatch_showcase.mp4` is always the latest) and a post.
 
 ## 5. Versioning
 
@@ -114,19 +124,20 @@ Re-ranked 2026-10-21 after CHAT-2: no order change. Every P0 item is done; with 
   was given — numbers for the briefing, a quoted error line for the diagnosis — with a plain
   fallback when the check fails. CHAT-1's tool loop needs the same guard.
 
-## 8. Where we stopped (checkpoint 2026-10-23)
+## 8. Where we stopped (checkpoint 2026-12-04)
 
-Shipped to `main` and live in the App: DATA-1, DATA-2a/b, CHAT-1, CHAT-EVAL-1, OPT-1, OPT-3,
-DEMO-1, DOC-1 (2026-10-19); APP-1 (#52), OPT-4 (#53), CHAT-2 (#54) (2026-10-21); OPT-2 (#56 +
-the App tracing fix, 2026-10-23). The
-2026-10-19 warehouse quota stop ended on 2026-10-21 (the warehouse started again).
+Shipped to `main`: everything in the 2026-10-23 checkpoint, plus Arc 0 — launch README and demo
+video (#59, #61), architecture diagram (#62), KPI headroom rounding (SMALL-1), and the doc-05
+check fixes `chat-v2.2.3` (#60: case-insensitive citations, a called tool's name is not a leaked
+key; live golden set 42/44 then 43/44, doc-05 2/3 alone — the model skips `search_docs` about one
+time in three).
 
-**Next use of OPT-2:** trace doc-05 / doc-06 with `scripts/eval_chat.py --only doc-05,doc-06
---trace <skywatch-traces id> --force` to see which round skips `search_docs`
-(`docs/TRACING_PLAN.md` §4 step 5). The App is stopped to save quota.
+**Live:** the App runs `chat-v2.2.3` (deployed 2026-12-04). The SQL warehouse and the App stop
+on their own when idle; the Free Edition quota stopped them on 2026-12-03 and reset by 2026-12-04.
 
-**Before any demo:** run the refresh (`scripts/demo_ready.py`, or *Get SkyWatch ready* in the
-App) — the data is as of 2026-10-19 15:01 UTC.
+**Before any demo or recording:** run the refresh (`scripts/demo_ready.py`, or *Get SkyWatch
+ready* in the App) — the data is as of 2026-11-27 06:13 UTC. Record the dashboard and chat clips
+between 12:00 and 23:00 UTC so the map shows a busy picture.
 
 Day-to-day next steps live in the daily log (`DAILY_LOG.md` on branch `daily-log`).
 
