@@ -25,12 +25,15 @@ import pydeck as pdk
 import streamlit as st
 
 import data
+from pagefix import align_page_hash
 
 APT_ICAO = os.environ.get("SKYWATCH_APT_ICAO", "KATL")
 APT_LAT = float(os.environ.get("SKYWATCH_APT_LAT", "33.6407"))
 APT_LON = float(os.environ.get("SKYWATCH_APT_LON", "-84.4277"))
 AAR_PER_HOUR = float(os.environ.get("SKYWATCH_AAR_PER_HOUR", "90"))
 AAR_PER_BIN = AAR_PER_HOUR / 4.0
+
+align_page_hash("dashboard")   # before any widget: Streamlit 1.38 can give the first run after a page switch another hash (pagefix.py)
 
 # ETA bands for the map: (upper-bound minutes, label, [r,g,b])
 ETA_BANDS = [(10, "≤ 10 min", [46, 160, 67]), (25, "10–25 min", [219, 149, 40]),
@@ -123,6 +126,7 @@ with mid:
             st.caption("Not a picture of now — refresh it from the chat page sidebar.")
 with right:
     st.write("")
+    align_page_hash("dashboard")   # again, right before the widget (pagefix.py)
     if st.button("↻ Refresh", use_container_width=True):
         st.cache_data.clear()
         st.rerun()

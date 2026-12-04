@@ -115,3 +115,28 @@ runs — about three items of noise. Ship rule: ≥ 90% on **three consecutive**
 - **The CLI's OAuth refresh token goes stale after ~12 idle days** — log in the day before a demo.
 - **Agent hosting (Agent Framework endpoints) isn't available; agents run as our own code** on
   the Foundation Model API, with tools as UC functions. (`docs/CAPABILITIES_ROADMAP.md` §2)
+
+## The question that vanished after Enter (2026-12-04)
+
+**Symptom.** On a freshly deployed App the typed question disappeared when the user pressed Enter,
+and no answer came. The App log showed no error and the SQL history no query: the run after Enter
+simply saw `st.chat_input` = `None`. After a few minutes of uptime it worked.
+
+**How it was found.** A Playwright script reproduced it on the live App (`ENTER`, then nothing).
+A thread dump showed an idle server, so the run started but skipped the question. Logging the
+widget ids in the frames showed the chat input had one id when the page was drawn
+(`...2976643a8`) and another after Enter (`...155279c08`). Streamlit 1.38 puts the *active page
+hash* in a widget's id (`chat.py`: `page=ctx.active_script_hash`), and in the first run after a
+page switch it reports another hash (the main script's, or an empty one). The browser sent the
+value under the first id; the second run had no such widget and dropped it.
+
+**Fix.** `app/pagefix.py` sets the active hash to the page's own (MD5 of its url path) at the top of
+each page and again right before the input widget. One call at the top was not enough: 0 of 4
+fresh starts worked; with the second call 3 of 3 did. A tiny two-page app did not show the bug and
+neither did a locally slowed first run, so a test on the live App from a fresh start is the only
+real check.
+
+**Lesson.** A symptom that depends on process age is a cold-start problem; log the identifiers on
+both sides of the exchange (here the widget ids) instead of guessing, and keep debug code out of
+the fix (a debug build "worked" once by timing luck).
+
