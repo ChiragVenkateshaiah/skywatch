@@ -117,5 +117,9 @@ Entry gate (roadmap): CHAT-1 golden set ≥ 90% on three consecutive runs — me
   run: **42/44** (doc-05, and acft-03 on tool choice); grounded 42/42, refusals 5/5, p50 3.5 s.
   Below the 43/44 ship bar, so not deployed. acft-03 passed in the three 2026-10-24 runs and was
   not touched by this change (tool choice, same data version) — looks like sampling variance;
-  one more full run decides.
+  one more full run decides. **Second full run: 43/44** (only doc-05 failed, on tool choice —
+  the model skipped `search_docs` / `model_health`; acft-03 passed, so it was variance); grounded
+  42/42, refusals 5/5, p50 3.4 s. Overall: two full runs, 42/44 and 43/44, plus doc-05 at 2/3
+  alone. doc-05 is still a model tool-choice miss about one time in three; the two check bugs
+  that hid it are fixed. Deploy with the next App start.
 
