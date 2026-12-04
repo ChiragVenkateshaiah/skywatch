@@ -25,6 +25,7 @@ from databricks.sdk import WorkspaceClient
 
 import data
 import model as m1
+from pagefix import align_page_hash
 from concurrent.futures import ThreadPoolExecutor
 
 from lib import docs_index, tracing
@@ -38,6 +39,8 @@ FALLBACK_ENDPOINT = os.environ.get("SKYWATCH_CHAT_FALLBACK_ENDPOINT", "databrick
 GENIE_SPACE = os.environ.get("SKYWATCH_GENIE_SPACE_ID", "")
 SELFCHECK_FILE = os.environ.get("SKYWATCH_SELFCHECK_FILE", "/tmp/skywatch_selfcheck.json")
 APT_ICAO = os.environ.get("SKYWATCH_APT_ICAO", "KATL")
+
+align_page_hash("chat")   # before any widget: Streamlit 1.38 can give the first run after a page switch another hash (pagefix.py)
 TRACE_EXPERIMENT = os.environ.get("SKYWATCH_TRACE_EXPERIMENT_ID", "")
 
 SUGGESTED = [
@@ -370,6 +373,7 @@ st.caption(f"Ask about {APT_ICAO} arrivals and SkyWatch's models. Every number i
 for e in st.session_state["chat"]:
     render(e)
 
+align_page_hash("chat")   # again, right before the widget: nothing may change the hash between here and its id
 question = st.chat_input("Ask SkyWatch…") or st.session_state.pop("pending_question", None)  # from the dashboard
 if not st.session_state["chat"]:
     cols = st.columns(3)

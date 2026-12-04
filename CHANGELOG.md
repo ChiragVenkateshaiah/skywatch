@@ -11,6 +11,15 @@ README's "Origins" section cover it. This changelog starts the discipline at 1.0
 
 ## [Unreleased]
 
+### Fixed
+- App: the chat question vanished after Enter on a freshly started App (and the `/chat` link showed
+  "Page not found"). Streamlit 1.38 gave the first run after a page switch another page hash, so
+  the chat input's widget id changed between runs and its value was dropped. `app/pagefix.py`
+  aligns the hash; tested live on three fresh starts.
+- Chat `chat-v2.2.3`: citations match file names case-insensitively; a tool the turn really
+  called may be named in the answer (doc-05, live golden set 43/44).
+- App: the headroom tile rounds like the ops briefing (SMALL-1).
+
 ## [1.1.0] - 2026-09-18
 
 The MLOps arc completed — all eight tracks of `docs/MLOPS_PLAN.md` done.
