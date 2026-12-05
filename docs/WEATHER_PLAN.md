@@ -121,4 +121,39 @@ Run steps in order; stop and report after step 0 and after step 4.
 
 ## 9. Progress log
 
-*(empty — step 0 is next)*
+### 2026-12-05 — Step 0 done: the weather mix of the monthly days
+
+`python scripts/metar_local.py --dates ... --out <dir>` (IEM ASOS, KATL; hourly reports plus specials):
+
+| Day | Reports | VFR | MVFR | IFR | LIFR | Max wind | Gusts | Min vis |
+|---|---|---|---|---|---|---|---|---|
+| 2026-07-01 (train) | 26 | 26 | – | – | – | 9 kt | 2 (max 17) | 9.0 sm |
+| 2026-08-01 (train) | 30 | 25 | 5 | – | – | 10 kt | 0 | 7.0 sm |
+| 2026-09-01 (test)  | 24 | 24 | – | – | – | 8 kt | 0 | 10.0 sm |
+| 2026-10-01 (new)   | 29 | 19 | 4 | 1 | 5 | 10 kt | 0 | 0.5 sm |
+| 2026-11-01 (new)   | 31 | 22 | 9 | – | – | 18 kt | 5 (max 23) | 7.0 sm |
+| 2026-12-01 (new)   | 24 | 24 | – | – | – | 11 kt | 0 | 10.0 sm |
+
+**Reading:** the current training days are almost all VFR and calm: no IFR, no wind over 10 kt, so
+today's data cannot show a weather effect (as §3 expected). The test day, 2026-09-01, is 100 % VFR.
+The new days add real variety: **2026-10-01 has fog (5 LIFR + 1 IFR reports, 0.5 sm)** and
+**2026-11-01 has wind to 18 kt, gusts to 23 kt and 9 MVFR reports**. 2026-12-01 is clear.
+Consequences: (1) DATA-3 should add **2026-10-01 and 2026-11-01** (and 2026-12-01 as a clear day);
+(2) a clear test day cannot measure a weather effect, so the test set needs a weather day.
+
+**Decision (2026-12-05, user): Option 1.** The held-out test day is **2026-11-01** (wind to 18 kt,
+gusts to 23 kt). The clear days (2026-09-01 and 2026-12-01) are scored **separately** as extra
+rows in the ablation, so the effect on clear days stays visible. Training days: 07-01, 08-01,
+09-01, 10-01 (fog), 12-01. Set `eta_test_date=2026-11-01` for the B and C runs; the champion (v9)
+is re-scored on the same day so all three models face the same test.
+
+Script: `scripts/metar_local.py` (+ `tests/test_metar_local.py`). IEM answers HTTP 429 when asked
+quickly; the script waits and retries.
+
+### 2026-12-05 — Step 1 (part 1): the new ADS-B days are downloaded and uploaded
+
+`backfill_local.py --dates 2026-10-01,2026-11-01,2026-12-01 --interval 60 --radius-nm 100`:
+4320 snapshots, 0 missing, 0 errors, 331 MB, 61 min (off-platform, no quota). Uploaded to
+`dbfs:/Volumes/skywatch/core/landing/backfill/` (24 hour folders per day, checked). **Not done
+yet:** the medallion refresh (`skywatch_medallion --full-refresh-all`, then `skywatch_gold`), which
+uses Databricks quota; run after a quota check.
