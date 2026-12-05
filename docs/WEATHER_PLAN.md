@@ -141,9 +141,19 @@ The new days add real variety: **2026-10-01 has fog (5 LIFR + 1 IFR reports, 0.5
 Consequences: (1) DATA-3 should add **2026-10-01 and 2026-11-01** (and 2026-12-01 as a clear day);
 (2) a clear test day cannot measure a weather effect, so the test set needs a weather day.
 
-**Open decision for step 1:** the held-out test day is the most recent day (rule in
-`databricks.yml`). If it stays clear, C vs B shows nothing. Options: test on 2026-11-01 (wind) or
-2026-10-01 (fog), or score clear and weather days separately. Decide before step 3.
+**Decision (2026-12-05, user): Option 1.** The held-out test day is **2026-11-01** (wind to 18 kt,
+gusts to 23 kt). The clear days (2026-09-01 and 2026-12-01) are scored **separately** as extra
+rows in the ablation, so the effect on clear days stays visible. Training days: 07-01, 08-01,
+09-01, 10-01 (fog), 12-01. Set `eta_test_date=2026-11-01` for the B and C runs; the champion (v9)
+is re-scored on the same day so all three models face the same test.
 
 Script: `scripts/metar_local.py` (+ `tests/test_metar_local.py`). IEM answers HTTP 429 when asked
 quickly; the script waits and retries.
+
+### 2026-12-05 — Step 1 (part 1): the new ADS-B days are downloaded and uploaded
+
+`backfill_local.py --dates 2026-10-01,2026-11-01,2026-12-01 --interval 60 --radius-nm 100`:
+4320 snapshots, 0 missing, 0 errors, 331 MB, 61 min (off-platform, no quota). Uploaded to
+`dbfs:/Volumes/skywatch/core/landing/backfill/` (24 hour folders per day, checked). **Not done
+yet:** the medallion refresh (`skywatch_medallion --full-refresh-all`, then `skywatch_gold`), which
+uses Databricks quota; run after a quota check.
