@@ -181,3 +181,37 @@ newer day in the same batch can make the older days "late". The Silver-only refr
 ceiling_ft, flight_category, precip, raw`. Counts per day match the step 0 profile (IFR/LIFR 6 on
 10-01; gusts 23 kt on 11-01). Next: step 3 (features in `src/eta_features.py`, the `use_weather`
 flag, train B and C on test day 2026-11-01).
+
+
+### 2026-12-06 — Step 3 built; the training pool is bigger than step 0 assumed
+
+**Correction to step 0.** I profiled only 6 days, but Gold holds **27 monthly days** (2024-06 to
+2026-12, about 700-1,200 arrivals each). METAR for all 27 (695 reports, plus 3 h padding before
+each day for the 23:5x stub rows; 791 rows in `silver_metar`):
+
+- 92 % VFR, 4 % MVFR, 2 % IFR, 1 % LIFR.
+- **4 days with IFR/LIFR** (2025-02-01, 2025-07-01, 2026-06-01, 2026-10-01) and **7 windy days**
+  (wind >= 15 kt or gust >= 25 kt: 2024-09-01, 2025-01-01, 2025-02-01, 2025-03-01, 2025-05-01,
+  2025-07-01, 2026-11-01).
+
+So the data *can* show a weather effect, but weather days are a small share (§3's worry is
+reduced, not gone). The test-day decision (2026-11-01 windy, 2026-12-01 clear) stands.
+
+**Built (no results yet).**
+- `src/lib/weather.py`: the as-of join in pandas (latest METAR at or before the report, <= 90 min
+  old, else NaN) plus runway components; `tests/test_weather.py` includes the leakage test (a METAR
+  one minute later is never used). 8 features: `wx_wind_kt, wx_gust_kt, wx_headwind_kt,
+  wx_crosswind_kt, wx_vis_sm, wx_ceiling_ft, wx_ifr, wx_age_min`.
+- `src/train_eta_weather.py` + `resources/skywatch.weather.job.yml` (`skywatch_train_eta_weather`):
+  one job that trains B and C with the same split, space, seed and budget (24 trials), scores the
+  champion A on the same days, writes `skywatch.ml.weather_ablation`, applies the decision rules,
+  and registers C as `skywatch.ml.eta_touchdown_wx@challenger`. It never touches
+  `eta_touchdown@champion`.
+- Split: test 2026-11-01 (+ 2026-12-01 separately); validation = latest day with >= 500 rows
+  (2026-10-01, the fog day, then refit on train + val); everything else trains.
+- **Why the gate is inside this notebook, not `promote_eta.py`:** that notebook scores champion and
+  challenger on the same 18-feature frame; a weather model has 26 features. Promoting C to the real
+  `@champion` would also need the live weather feed (step 5), so the decision rules here
+  (`evaluate_gate` maths, C vs B and C vs A) are the "gate" for this experiment.
+- Smoke run (2 trials per arm, only to prove the notebook works; **not a result**): job succeeded
+  in about 2.5 minutes. The real run follows.

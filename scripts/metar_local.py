@@ -19,7 +19,7 @@ import io
 import math
 import sys
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -72,7 +72,7 @@ def components(wind_dir: float, wind_kt: float, runway_hdg: float) -> tuple[floa
 
 
 def fetch_day(station: str, day: date) -> list[dict]:
-    q = [("station", station), ("year1", day.year), ("month1", day.month), ("day1", day.day),
+    q = [("station", station), ("year1", (day - timedelta(1)).year), ("month1", (day - timedelta(1)).month), ("day1", (day - timedelta(1)).day),
          ("year2", (day + timedelta(1)).year), ("month2", (day + timedelta(1)).month),
          ("day2", (day + timedelta(1)).day), ("tz", "Etc/UTC"), ("format", "onlycomma"),
          ("latlon", "no"), ("missing", "M"), ("trace", "T"), ("direct", "no"),
@@ -88,7 +88,9 @@ def fetch_day(station: str, day: date) -> list[dict]:
                 raise
     else:
         raise RuntimeError("IEM kept answering 429 (Too Many Requests); try again later")
-    rows = [r for r in csv.DictReader(io.StringIO(raw)) if r["valid"].startswith(day.isoformat())]
+    # keep the last 3 h of the previous day too: Gold has a few 23:5x reports of the day before
+    lo = (datetime.combine(day, datetime.min.time()) - timedelta(hours=3)).strftime("%Y-%m-%d %H:%M")
+    rows = [r for r in csv.DictReader(io.StringIO(raw)) if lo <= r["valid"] < f"{(day + timedelta(1)).isoformat()} 00:00"]
     for r in rows:
         r["ceiling_ft"] = ceiling_ft(r)
         r["category"] = flight_category(_num(r["vsby"]), r["ceiling_ft"])
@@ -96,6 +98,7 @@ def fetch_day(station: str, day: date) -> list[dict]:
 
 
 def profile(day: date, rows: list[dict]) -> str:
+    rows = [r for r in rows if r["valid"].startswith(day.isoformat())]   # the padding is not part of the day
     n = len(rows)
     cats = {c: sum(r["category"] == c for r in rows) for c in ("VFR", "MVFR", "IFR", "LIFR", "UNK")}
     wind = [_num(r["sknt"]) for r in rows if not math.isnan(_num(r["sknt"]))]

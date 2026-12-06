@@ -1,0 +1,29 @@
+# SkyWatch — Arc 1 weather experiment (docs/WEATHER_PLAN.md): trains B (no weather) and C (weather)
+# with the same recipe, scores the champion too, and writes skywatch.ml.weather_ablation.
+# Serverless, on demand:  databricks bundle run skywatch_train_eta_weather -t dev
+# Never changes @champion.
+
+resources:
+  jobs:
+    skywatch_train_eta_weather:
+      name: skywatch-train-eta-weather
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        project: skywatch
+        component: ml
+
+      tasks:
+        - task_key: weather_ablation
+          notebook_task:
+            notebook_path: ../src/train_eta_weather.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              champion_model: ${var.catalog}.ml.eta_touchdown
+              wx_model: ${var.catalog}.ml.eta_touchdown_wx
+              test_date: "2026-11-01"
+              extra_test_dates: "2026-12-01"
+              max_evals: ${var.eta_max_evals}
+
+      queue:
+        enabled: true
