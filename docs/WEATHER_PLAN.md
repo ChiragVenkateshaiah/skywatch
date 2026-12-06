@@ -215,3 +215,47 @@ reduced, not gone). The test-day decision (2026-11-01 windy, 2026-12-01 clear) s
   (`evaluate_gate` maths, C vs B and C vs A) are the "gate" for this experiment.
 - Smoke run (2 trials per arm, only to prove the notebook works; **not a result**): job succeeded
   in about 2.5 minutes. The real run follows.
+
+### 2026-12-06 — Steps 3 and 4: the result (24 trials per arm, test 2026-11-01 + 2026-12-01)
+
+Job `skywatch_train_eta_weather` (17 min, serverless). MAE in minutes, by distance band; table
+`skywatch.ml.weather_ablation`. A = champion v9 as deployed, B = retrained without weather, C =
+retrained with the 8 weather features.
+
+**Windy day 2026-11-01** (906 arrivals, 21,488 rows; wind 18 kt, gusts 23 kt, 9 MVFR reports)
+
+| Band | Baseline | A champion | B no weather | C weather |
+|---|---|---|---|---|
+| 0-20 nm | 4.08 | 1.464 | 1.416 | **1.281** |
+| 20-40 nm | 7.47 | 2.151 | 2.096 | **1.721** |
+| 40-70 nm | 10.08 | 2.431 | 2.404 | **1.929** |
+| 70-100 nm | 11.45 | 2.839 | 2.627 | **2.240** |
+| **ALL** | 7.18 | 2.023 | 1.950 | **1.658** |
+
+**Clear day 2026-12-01** (1,206 arrivals, 26,204 rows): A 1.256, B 1.175, **C 1.176** (every band
+within 0.04 min of B).
+
+**Decision rules (§6, written before the run):**
+- Weather effect = C vs B. Windy day: **-15.0 % MAE** (1.950 → 1.658), far above the 2 % claim bar,
+  better in every band. Clear day: **-0.1 %**, no effect. This is the expected shape: weather
+  features help when there is weather and do nothing when there is none.
+- Data effect = B vs A: 3.6 % better on the windy day, 6.5 % on the clear day (more days of data).
+- C vs A (champion): +18.0 % on the windy day, +6.4 % on the clear day; no band regression on
+  either day (max +0.035 min). By the gate maths, C passes against the champion.
+- No band of C is worse than B by more than 0.035 min on the clear day.
+
+**Honest limits (to state in any write-up):**
+1. **One windy test day.** 906 arrivals is a lot of rows but one weather situation; this is a
+   strong signal, not a proof. The next check is a second weather day held out (e.g. the fog day
+   2026-10-01 or 2025-02-01) and a second seed.
+2. The effect is measured offline on a day the model never saw; nothing was tuned on the test day
+   (validation = 2026-10-01).
+3. `eta_touchdown@champion` is **unchanged**. C needs the live weather feed (step 5) before it can
+   serve, and the App's score job would need the same features at scoring time.
+
+Registered: `skywatch.ml.eta_touchdown_wx` v2 as `@challenger` (v1 is the 2-trial smoke run, ignore).
+Weather ablation rows: `skywatch.ml.weather_ablation`.
+
+**Decision needed before step 5:** (a) confirm the result on a second weather day first (about 17
+more minutes of serverless), then build the live path; (b) build the live path now; (c) stop here
+and write it up (step 6) as an offline result.
