@@ -38,3 +38,11 @@ def test_wind_components():
     head, _ = m.components(90, 10, 270)         # tailwind is negative
     assert round(head, 1) == -10
     assert m.components(math.nan, 5, 270) == (0.0, 0.0)
+
+
+def test_to_sql_makes_nulls_and_escapes_quotes():
+    row = {"valid": "2026-11-01 12:52", "drct": "M", "sknt": "10.00", "gust": "M", "vsby": "10.00",
+           "ceiling_ft": 99999.0, "category": "VFR", "wxcodes": "-RA", "metar": "KATL 011252Z O'NEIL"}
+    sql = m.to_sql([row])
+    assert "CAST(NULL AS DOUBLE)" in sql and "O''NEIL" in sql and "'VFR', 1," in sql
+    assert sql.startswith("CREATE OR REPLACE TABLE skywatch.stream.silver_metar")

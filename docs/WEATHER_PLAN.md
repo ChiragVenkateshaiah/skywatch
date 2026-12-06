@@ -157,3 +157,27 @@ quickly; the script waits and retries.
 `dbfs:/Volumes/skywatch/core/landing/backfill/` (24 hour folders per day, checked). **Not done
 yet:** the medallion refresh (`skywatch_medallion --full-refresh-all`, then `skywatch_gold`), which
 uses Databricks quota; run after a quota check.
+
+### 2026-12-06 — Steps 1 and 2 done
+
+**Step 1 (DATA-3).** `skywatch_medallion` (incremental) loaded Bronze for all three days but
+Silver kept only 2026-12-01: `silver_positions` has `withWatermark("snapshot_ts", "15 minutes")`,
+so once the batch reached 12-01 the 10-01 and 11-01 rows were dropped as late (bronze had them:
+264,455 and 166,963 rows). A **Silver-only full refresh** fixed it in 30 s
+(`databricks bundle run skywatch_medallion -t dev --full-refresh skywatch.stream.silver_positions`),
+then `skywatch_gold`. No full refresh of Bronze was needed. Gold arrival segments per day:
+
+| Day | Segments | Day | Segments |
+|---|---|---|---|
+| 2026-07-01 | 1,084 | 2026-10-01 | 1,142 |
+| 2026-08-01 | 1,117 | 2026-11-01 (test) | 912 |
+| 2026-09-01 | 1,082 | 2026-12-01 | 1,223 |
+
+**Lesson:** when a backfill adds several days in one run, check Silver per day afterwards; a
+newer day in the same batch can make the older days "late". The Silver-only refresh is the cheap fix.
+
+**Step 2.** `skywatch.stream.silver_metar` created (164 reports, 6 days) from
+`scripts/metar_local.py --emit-sql`; columns `obs_ts, wind_dir_deg, wind_kt, gust_kt, vis_sm,
+ceiling_ft, flight_category, precip, raw`. Counts per day match the step 0 profile (IFR/LIFR 6 on
+10-01; gusts 23 kt on 11-01). Next: step 3 (features in `src/eta_features.py`, the `use_weather`
+flag, train B and C on test day 2026-11-01).
