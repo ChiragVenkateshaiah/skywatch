@@ -381,3 +381,18 @@ landings** found, **616 confirmed** (2025-02-01: 1,013 / 1,011); 12,714 training
 same day, so thin coverage costs both arms alike; the rule requires >= 5,000 rows per day and
 every day is checked before any fit. **Limit to state with the result:** 2024 days carry less data,
 and the fog list has more 2024 days (11 of 20) than the clear list (6 of 20).
+
+### 2026-12-07 — Checkpoints and pacing (user decisions)
+
+| Stage | Checkpoint | Resume |
+|---|---|---|
+| Download (local) | one line per day in `download.log`; a day with ~1440 files is skipped | `bash ~/data/skywatch_adsblol/download.sh` |
+| Upload | `uploaded.txt`, one line per day after a successful copy | `bash ~/data/skywatch_adsblol/upload.sh` |
+| Table build | one job, `skywatch_weather_build` (re-run is safe: it overwrites the test tables) | `databricks bundle run skywatch_weather_build -t dev` |
+| Trainings | every fit appended to `skywatch.ml.weather_folds` (30 fits) | `databricks bundle run skywatch_weather_folds -t dev` |
+
+Pacing: one fold (6 fits) per run, with a report after each. The folds job also has a **daily
+schedule (01:30 UTC)** that does the next unfinished fold by itself and **pauses itself** when all
+30 fits are in. The schedule is switched on only after the build and the first fold have worked
+(`--var=wx_folds_schedule=UNPAUSED`; to stop it: deploy without that variable, or pause the job).
+A change of the data after fits exist makes the job refuse to continue.
