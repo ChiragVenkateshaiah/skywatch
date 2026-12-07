@@ -21,8 +21,10 @@ resources:
               stream_schema: ${var.catalog}.${var.stream_schema}
               champion_model: ${var.catalog}.ml.eta_touchdown
               wx_model: ${var.catalog}.ml.eta_touchdown_wx
-              test_date: "2026-11-01"
+              test_date: ${var.wx_test_date}
               extra_test_dates: "2026-12-01"
+              ablation_table: ${var.wx_ablation_table}
+              register_model: ${var.wx_register_model}
               max_evals: ${var.eta_max_evals}
 
       queue:

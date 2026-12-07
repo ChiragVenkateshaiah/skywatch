@@ -259,3 +259,12 @@ Weather ablation rows: `skywatch.ml.weather_ablation`.
 **Decision needed before step 5:** (a) confirm the result on a second weather day first (about 17
 more minutes of serverless), then build the live path; (b) build the live path now; (c) stop here
 and write it up (step 6) as an offline result.
+
+### 2026-12-07 — Second weather day (decision (a)); rule written before the run
+
+Held-out day **2026-10-01** (fog: 5 LIFR + 1 IFR reports), clear day 2026-12-01 as before; same
+recipe, budget and seed. 2026-11-01 now sits in train/validation. Writes
+`skywatch.ml.weather_ablation_fog`; registers nothing.
+**Rule:** the weather claim is *confirmed* if C beats B by at least 2 % MAE on 2026-10-01 overall
+with no band worse by more than 0.15 min. Otherwise the claim is narrowed to "wind day only".
+Fog affects only some hours of the day, so a smaller effect than on the windy day is expected.

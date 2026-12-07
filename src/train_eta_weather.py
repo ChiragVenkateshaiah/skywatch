@@ -31,15 +31,20 @@ try:
     dbutils.widgets.text("test_date", "2026-11-01")
     dbutils.widgets.text("extra_test_dates", "2026-12-01")
     dbutils.widgets.text("max_evals", "24")
+    dbutils.widgets.text("ablation_table", "weather_ablation")
+    dbutils.widgets.text("register_model", "true")
     STREAM = dbutils.widgets.get("stream_schema")
     CHAMPION_MODEL = dbutils.widgets.get("champion_model")
     WX_MODEL = dbutils.widgets.get("wx_model")
     TEST_DATE = dbutils.widgets.get("test_date")
     EXTRA_DATES = [d.strip() for d in dbutils.widgets.get("extra_test_dates").split(",") if d.strip()]
     MAX_EVALS = int(dbutils.widgets.get("max_evals"))
+    ABLATION_TABLE = dbutils.widgets.get("ablation_table")
+    REGISTER = dbutils.widgets.get("register_model").lower() == "true"
 except Exception:
     STREAM, CHAMPION_MODEL, WX_MODEL = "skywatch.stream", "skywatch.ml.eta_touchdown", "skywatch.ml.eta_touchdown_wx"
     TEST_DATE, EXTRA_DATES, MAX_EVALS = "2026-11-01", ["2026-12-01"], 24
+    ABLATION_TABLE, REGISTER = "weather_ablation", True
 CATALOG = STREAM.split(".")[0]
 print(f"{STREAM} | test {TEST_DATE} + {EXTRA_DATES} | budget {MAX_EVALS} trials per arm")
 
@@ -188,7 +193,7 @@ for day, d in tests.items():
 ablation = pd.DataFrame(rows)
 display(ablation.pivot_table(index=["test_day", "band"], columns="arm", values="mae_min").round(3))
 spark.createDataFrame(ablation).write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(
-    f"{CATALOG}.ml.weather_ablation")
+    f"{CATALOG}.ml.{ABLATION_TABLE}")
 
 with mlflow.start_run(run_id=run_c):
     for (day, arm), bd in bands.items():
@@ -220,15 +225,18 @@ display(imp[imp.feature.isin(WX_FEATURES)].sort_values("gain", ascending=False))
 # MAGIC %md ## 6. Register C (for plan step 5) — never as `eta_touchdown@champion`
 
 # COMMAND ----------
-model_uri = f"runs:/{run_c}/model"
-with mlflow.start_run(run_id=run_c):
-    from mlflow.models import infer_signature
-    mlflow.lightgbm.log_model(model_c, "model", signature=infer_signature(tests[TEST_DATE][FEATURES_C],
-                              model_c.predict(tests[TEST_DATE][FEATURES_C])),
-                              input_example=tests[TEST_DATE][FEATURES_C].head(3))
-mv = mlflow.register_model(model_uri, WX_MODEL)
-client.set_registered_model_alias(WX_MODEL, "challenger", mv.version)
-client.set_model_version_tag(WX_MODEL, mv.version, "uses_weather", "true")
-client.set_model_version_tag(WX_MODEL, mv.version, "test_date", TEST_DATE)
-client.set_model_version_tag(WX_MODEL, mv.version, "c_vs_b_gain_pct", str(verdicts[TEST_DATE]["C_vs_B_gain_pct"]))
-print(f"registered {WX_MODEL} v{mv.version} as @challenger (needs the live weather path before it can serve)")
+if REGISTER:
+    model_uri = f"runs:/{run_c}/model"
+    with mlflow.start_run(run_id=run_c):
+        from mlflow.models import infer_signature
+        mlflow.lightgbm.log_model(model_c, "model", signature=infer_signature(tests[TEST_DATE][FEATURES_C],
+                                  model_c.predict(tests[TEST_DATE][FEATURES_C])),
+                                  input_example=tests[TEST_DATE][FEATURES_C].head(3))
+    mv = mlflow.register_model(model_uri, WX_MODEL)
+    client.set_registered_model_alias(WX_MODEL, "challenger", mv.version)
+    client.set_model_version_tag(WX_MODEL, mv.version, "uses_weather", "true")
+    client.set_model_version_tag(WX_MODEL, mv.version, "test_date", TEST_DATE)
+    client.set_model_version_tag(WX_MODEL, mv.version, "c_vs_b_gain_pct", str(verdicts[TEST_DATE]["C_vs_B_gain_pct"]))
+    print(f"registered {WX_MODEL} v{mv.version} as @challenger (needs the live weather path before it can serve)")
+else:
+    print("register_model=false: a robustness check, nothing registered")
