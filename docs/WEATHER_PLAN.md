@@ -348,3 +348,24 @@ eligible fog days and 482 clear days; one clear day of the same calendar month p
 
 All 40 come from adsb.lol only. **Before any training** the experiment design (features, folds,
 seeds, pass rule) is written here.
+
+### 2026-12-07 — Experiment 2: design and pass rule (written before the data was built or any model fit)
+
+- **Data:** the 40 listed days only, from adsb.lol, in `skywatch.wxtest` (the one-day check 2025-02-01
+  is excluded).
+- **Arms:** B = the 18 current features. C = B + **4 physical weather features**:
+  `wx_headwind_kt, wx_crosswind_kt, wx_vis_sm, wx_ceiling_ft`.
+- **Folds:** 5 folds; each holds out 4 fog days and their 4 matched clear days; train on the other 32.
+  Every fog and clear day is tested exactly once.
+- **No tuning:** both arms use the hyper-parameters and tree count of the champion model, unchanged.
+- **Seeds:** 3 per arm and fold (30 fits). A day's score is the mean over seeds.
+- **Metric:** MAE per held-out day (all rows), and separately on the rows reported in IFR/LIFR.
+- **Gain** of a day = (B − C) / B.
+
+**Pass rule — "weather helps in fog" is confirmed only if all three hold:**
+1. C beats B on **at least 15 of the 20 fog days** (chance alone gives that about 2 % of the time);
+2. the **mean gain over the fog days is at least 2 %**;
+3. on the clear days C is on average **not more than 1 % worse** than B.
+
+Anything else is "not confirmed", and the champion stays. A pass would justify a further step (the
+live weather path); it does not by itself promote a model.

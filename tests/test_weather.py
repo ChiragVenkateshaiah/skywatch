@@ -56,3 +56,18 @@ def test_runway_components():
     assert round(head, 6) == 10
     assert w.runway_components(math.nan, 0) == (0.0, 0.0)
     assert all(math.isnan(x) for x in w.runway_components(math.nan, 6))
+
+
+def test_folds_test_every_day_once_with_its_pair():
+    pairs = {f"2025-01-{i:02d}": f"2024-01-{i:02d}" for i in range(1, 21)}
+    folds = w.make_folds(list(pairs), pairs)
+    days = [d for f in folds for d in f]
+    assert len(folds) == 5 and all(len(f) == 8 for f in folds) and len(days) == len(set(days)) == 40
+    assert all(pairs[d] in f for f in folds for d in f if d in pairs)
+
+
+def test_the_pass_rule_needs_all_three():
+    assert w.fog_verdict([0.05] * 15 + [-0.01] * 5, [0.0] * 20)[0]
+    assert not w.fog_verdict([0.05] * 14 + [-0.01] * 6, [0.0] * 20)[0]       # too few wins
+    assert not w.fog_verdict([0.01] * 20, [0.0] * 20)[0]                     # gain too small
+    assert not w.fog_verdict([0.05] * 20, [-0.02] * 20)[0]                   # clear days got worse

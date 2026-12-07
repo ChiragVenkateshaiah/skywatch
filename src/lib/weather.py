@@ -68,3 +68,22 @@ def add_weather_features(pdf: pd.DataFrame, metar: pd.DataFrame, max_age_min: fl
     for c in WX_FEATURES:
         out[c] = joined[c].to_numpy(dtype="float64")
     return out
+
+
+PHYSICAL_FEATURES = ["wx_headwind_kt", "wx_crosswind_kt", "wx_vis_sm", "wx_ceiling_ft"]
+
+
+def make_folds(fog: list[str], clear_for_fog: dict[str, str], k: int = 5) -> list[list[str]]:
+    """k lists of held-out days: each fog day goes to exactly one fold, with its matched clear day."""
+    return [[d for f in sorted(fog)[i::k] for d in (f, clear_for_fog[f])] for i in range(k)]
+
+
+def fog_verdict(fog_gains: list[float], clear_gains: list[float]) -> tuple[bool, str]:
+    """The pass rule of experiment 2 (docs/WEATHER_PLAN.md). Gains are fractions, (B - C) / B."""
+    wins = sum(g > 0 for g in fog_gains)
+    mean_fog = sum(fog_gains) / len(fog_gains)
+    mean_clear = sum(clear_gains) / len(clear_gains)
+    passed = wins >= 15 and mean_fog >= 0.02 and mean_clear >= -0.01
+    text = (f"fog days won {wins}/{len(fog_gains)} (need 15) | mean fog gain {mean_fog:+.1%} (need +2.0%) | "
+            f"mean clear-day change {mean_clear:+.1%} (floor -1.0%)")
+    return passed, text

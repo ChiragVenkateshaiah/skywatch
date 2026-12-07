@@ -1,0 +1,43 @@
+# SkyWatch — weather experiment 2 (docs/WEATHER_PLAN.md): test load of the adsb.lol days into
+# skywatch.wxtest, Gold there, then the leave-days-out comparison. Touches no production table
+# and no model alias. On demand:  databricks bundle run skywatch_weather_folds -t dev
+
+resources:
+  jobs:
+    skywatch_weather_folds:
+      name: skywatch-weather-folds
+      max_concurrent_runs: 1
+      timeout_seconds: 10800
+      tags:
+        project: skywatch
+        component: ml
+
+      tasks:
+        - task_key: silver
+          notebook_task:
+            notebook_path: ../src/wxtest_silver.py
+            base_parameters:
+              schema: ${var.catalog}.wxtest
+              landing: /Volumes/${var.catalog}/wxtest/landing
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ../src/build_gold.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: wxtest
+              apt_elev_ft: ${var.apt_elev_ft}
+              mode: "full"
+        - task_key: folds
+          depends_on:
+            - task_key: gold
+          notebook_task:
+            notebook_path: ../src/train_wx_folds.py
+            base_parameters:
+              schema: ${var.catalog}.wxtest
+              champion_model: ${var.catalog}.ml.eta_touchdown
+              results_table: ${var.catalog}.ml.weather_folds
+
+      queue:
+        enabled: true
