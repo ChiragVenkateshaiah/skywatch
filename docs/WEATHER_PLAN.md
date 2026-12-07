@@ -380,4 +380,4 @@ landings** found, **616 confirmed** (2025-02-01: 1,013 / 1,011); 12,714 training
 **Decision: keep the day list and design unchanged.** B and C are compared on the same rows of the
 same day, so thin coverage costs both arms alike; the rule requires >= 5,000 rows per day and
 every day is checked before any fit. **Limit to state with the result:** 2024 days carry less data,
-and the fog list has more 2024 days (11) than the clear list.
+and the fog list has more 2024 days (11 of 20) than the clear list (6 of 20).
