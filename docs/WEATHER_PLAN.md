@@ -291,3 +291,32 @@ write up the result as inconclusive (step 6). `eta_touchdown_wx@challenger` must
 What would settle it: many more weather days, or leave-one-day-out over all weather days with fewer,
 physically motivated features (e.g. only headwind and crosswind) — a new experiment with its own
 rule, not a tweak of this one.
+
+### 2026-12-07 — Free check: are there enough fog days, and does the daily source work?
+
+**Fog days (IEM history 2024-01-01 to 2026-12-06, busy hours 12-02 UTC):** IFR/LIFR in >= 1 hour:
+299 days; >= 3 hours: 182; **>= 6 hours: 73**. Windy (>= 15 kt or gust >= 25) >= 6 hours: 62 days.
+So fog days are not scarce; the 1st-of-month archive was the limit.
+
+**Daily source:** `github.com/adsblol/globe_history_<year>` has a release per day (prod ~2.1 GB;
+ODbL / CC0, see its LICENSE files). One day (2025-02-01) was read in memory (no extraction) and
+resampled to one row per aircraft per minute within 100 nm: 3,238 aircraft files out of 56,518,
+about 7 min on one core. Field coverage: callsign 99 %, type 98 %, speed 99 %, vertical rate 81 %,
+selected altitude 73 % (both higher than our current archive).
+
+**Same day, both sources (airborne rows within 100 nm):**
+
+| | ADS-B Exchange (current) | adsb.lol daily |
+|---|---|---|
+| Airborne rows | 171,497 | 153,665 (90 %) |
+| Aircraft | 3,492 | 3,196 (92 %) |
+| Below 10,000 ft | 103,022 | 83,535 (81 %) |
+
+**Consequences for the new experiment:**
+1. Usable, with less low-altitude coverage; touchdown detection must be checked on one converted
+   day before downloading more.
+2. **All days in the experiment (fog and clear) must come from the same source.** Mixing would make
+   the source look like weather.
+3. Size for ~40 days: ~85 GB download (delete each tar after conversion), ~5 h of conversion on one
+   core (about 1.5 h on four), then upload and the medallion/gold run (quota). Load days in date
+   order and check Silver per day (the watermark lesson).
