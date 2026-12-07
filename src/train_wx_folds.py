@@ -29,7 +29,6 @@ import mlflow
 import numpy as np
 import pandas as pd
 from pyspark.sql import functions as F
-from sklearn.metrics import mean_absolute_error
 
 from lib.weather import PHYSICAL_FEATURES, add_weather_features, fog_verdict, make_folds
 from wx_days import DAY_PAIRS
