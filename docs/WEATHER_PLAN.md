@@ -268,3 +268,26 @@ recipe, budget and seed. 2026-11-01 now sits in train/validation. Writes
 **Rule:** the weather claim is *confirmed* if C beats B by at least 2 % MAE on 2026-10-01 overall
 with no band worse by more than 0.15 min. Otherwise the claim is narrowed to "wind day only".
 Fog affects only some hours of the day, so a smaller effect than on the windy day is expected.
+
+**Result (job succeeded, 21 min): NOT confirmed.** MAE in minutes:
+
+| Day | A champion | B no weather | C weather | C vs B |
+|---|---|---|---|---|
+| 2026-10-01 fog (held out) | 1.665 | **1.592** | 1.870 | **17.5 % worse**, every band worse |
+| 2026-12-01 clear | 1.256 | 1.189 | **1.124** | 5.5 % better |
+
+**Reading.**
+- By the rule, the claim is not confirmed. The rule's fallback ("wind day only") is too generous in
+  the light of this result: a feature set that gains 15 % on one unseen day and loses 17.5 % on
+  another is **not a reliable improvement**. Treat the weather effect as **inconclusive**.
+- The clear day moved from -0.1 % to +5.5 % between the two runs (different train/validation days),
+  so differences of about 5 % are within run-to-run variation here.
+- Likely cause (a hypothesis, not tested): weather is almost constant for hours and only 27 days
+  exist, so the 8 features can act as a fingerprint of the training day instead of a physical
+  signal. Few days have fog or strong wind.
+
+**Decision (proposed): HOLD.** `eta_touchdown@champion` stays; no live weather path (step 5);
+write up the result as inconclusive (step 6). `eta_touchdown_wx@challenger` must not be promoted.
+What would settle it: many more weather days, or leave-one-day-out over all weather days with fewer,
+physically motivated features (e.g. only headwind and crosswind) — a new experiment with its own
+rule, not a tweak of this one.
