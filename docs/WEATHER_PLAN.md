@@ -320,3 +320,31 @@ selected altitude 73 % (both higher than our current archive).
 3. Size for ~40 days: ~85 GB download (delete each tar after conversion), ~5 h of conversion on one
    core (about 1.5 h on four), then upload and the medallion/gold run (quota). Load days in date
    order and check Silver per day (the watermark lesson).
+
+### 2026-12-07 — Converter built; one-day check against the current source passed
+
+`scripts/adsblol_history.py` (+ tests) writes the same snapshot files as `backfill_local.py`.
+2025-02-01 was loaded into a **separate** schema `skywatch.wxtest` (notebook `src/wxtest_silver.py`
+runs the real pipeline functions as a batch; then `build_gold.py` with `schema=wxtest`; production
+tables untouched):
+
+| 2025-02-01 | ADS-B Exchange (`stream`) | adsb.lol (`wxtest`) |
+|---|---|---|
+| Landings (confirmed) | 1,021 (1,017) | 1,013 (1,011) |
+| Model 1 training rows | 23,118 | 23,359 |
+| Arrivals in training rows | 1,001 | 1,010 |
+
+Hourly landing counts correlate 0.998. The lower low-altitude row count does not cost landings.
+**Check passed.**
+
+**Day list, by rule, fixed before downloading** (`scripts/pick_weather_days.py`, seed 42; from 71
+eligible fog days and 482 clear days; one clear day of the same calendar month per fog day):
+- fog (IFR/LIFR >= 6 busy hours): 2024-01-12, 2024-01-24, 2024-01-25, 2024-02-12, 2024-03-09,
+  2024-03-26, 2024-03-27, 2024-09-13, 2024-11-03, 2024-12-27, 2024-12-28, 2025-01-27, 2025-02-11,
+  2025-02-15, 2025-04-06, 2025-04-07, 2026-01-06, 2026-09-12, 2026-11-04, 2026-11-26
+- clear: 2024-01-18, 2024-01-30, 2024-02-22, 2024-03-14, 2024-09-22, 2024-12-12, 2025-01-14,
+  2025-01-17, 2025-01-28, 2025-02-24, 2025-02-26, 2025-03-03, 2025-09-06, 2025-11-17, 2025-11-29,
+  2025-12-23, 2026-03-13, 2026-04-13, 2026-04-15, 2026-11-19
+
+All 40 come from adsb.lol only. **Before any training** the experiment design (features, folds,
+seeds, pass rule) is written here.
