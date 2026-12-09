@@ -71,3 +71,11 @@ def test_the_pass_rule_needs_all_three():
     assert not w.fog_verdict([0.05] * 14 + [-0.01] * 6, [0.0] * 20)[0]       # too few wins
     assert not w.fog_verdict([0.01] * 20, [0.0] * 20)[0]                     # gain too small
     assert not w.fog_verdict([0.05] * 20, [-0.02] * 20)[0]                   # clear days got worse
+
+
+def test_signed_flow_tells_west_from_east():
+    assert round(w.signed_headwind(270, 10), 6) == 10 and round(w.signed_headwind(90, 10), 6) == -10
+    assert round(w.signed_headwind(180, 10), 6) == 0 and w.signed_headwind(math.nan, 0) == 0.0
+    assert math.isnan(w.signed_headwind(math.nan, 6))
+    out = w.add_weather_features(_pos("2026-11-01 13:30"), _metar())
+    assert round(out["wx_flow_kt"].iloc[0], 6) == 10          # the 12:52 report: wind from 270 at 10 kt

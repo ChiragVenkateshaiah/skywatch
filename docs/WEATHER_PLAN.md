@@ -405,3 +405,28 @@ receivers did not see the last low part of the approach (5th-percentile altitude
 against 750 ft on 2025-02-01), so few landings are "confirmed". **Decision (user): keep the day; the
 per-day floor is lowered from 5,000 to 3,000 rows, before any model was fitted.** Limit to state
 with the result: that day's score is noisier.
+
+
+### 2026-12-09 — Experiment 3: what carries the gain? (rules written before any new fit)
+
+Same 40 days, folds, seeds and champion hyper-parameters as experiment 2; B and C are **not re-run**
+(their 30 fits stay in `skywatch.ml.weather_folds`). Four new arms, 60 more fits, appended to the same
+table:
+
+| Arm | Features | Question |
+|---|---|---|
+| W | B + headwind, crosswind | does wind alone do it? |
+| S | B + visibility, ceiling | does sky alone do it? |
+| F | B + one signed number, `wx_flow_kt` = wind component along the 08/26 axis, west positive | does the runway flow (east/west) explain it? |
+| E | B + `era_day` (days since 2024-01-01), **no weather** | is it just the data era / coverage? |
+
+Gain of an arm = mean over the 40 days of (B − arm) / B; "share" = arm gain / C gain (C = +12.6 %
+over all 40 days, from experiment 2).
+
+**Reading rules:**
+1. **Era proxy:** E share >= 50 % → the weather result is suspect (era explains half or more);
+   the claim is withdrawn until a source-balanced test exists.
+2. **Wind carries it:** W share >= 80 %. **Sky carries it:** S share >= 80 %. If neither, both
+   contribute (they may overlap).
+3. **Runway flow explains it:** F share >= 70 % (one physical number does most of the work).
+4. Shares are reported for fog days and clear days separately; the rule is applied to all 40.
