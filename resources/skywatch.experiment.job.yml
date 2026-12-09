@@ -1,0 +1,23 @@
+# SkyWatch — run one pre-registered experiment spec (experiments/<name>.yml, src/run_experiment.py).
+# Checkpointed per fit, no schedule. Touches only the spec's results table and ml.experiment_runs.
+#   databricks bundle run skywatch_experiment -t dev --var="experiment=weather_exp4_prod_sky"
+# (deploy with the same --var first: notebook parameters are baked in at deploy time)
+
+resources:
+  jobs:
+    skywatch_experiment:
+      name: skywatch-experiment
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        project: skywatch
+        component: ml
+      tasks:
+        - task_key: run
+          notebook_task:
+            notebook_path: ../src/run_experiment.py
+            base_parameters:
+              experiment: ${var.experiment}
+              folds_per_run: "0"
+      queue:
+        enabled: true

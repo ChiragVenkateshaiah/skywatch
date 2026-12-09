@@ -1,0 +1,32 @@
+# SkyWatch — test load of the adsb.lol days into skywatch.wxtest (Silver + Gold there), the data
+# of weather experiments 2 and 3 (docs/WEATHER_PLAN.md). Touches no production table.
+#   databricks bundle run skywatch_weather_build -t dev
+# The experiments themselves run with: databricks bundle run skywatch_experiment -t dev
+
+resources:
+  jobs:
+    skywatch_weather_build:
+      name: skywatch-weather-build
+      max_concurrent_runs: 1
+      tags:
+        project: skywatch
+        component: ml
+      tasks:
+        - task_key: silver
+          notebook_task:
+            notebook_path: ../src/wxtest_silver.py
+            base_parameters:
+              schema: ${var.catalog}.wxtest
+              landing: /Volumes/${var.catalog}/wxtest/landing
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ../src/build_gold.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: wxtest
+              apt_elev_ft: ${var.apt_elev_ft}
+              mode: "full"
+      queue:
+        enabled: true

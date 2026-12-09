@@ -564,3 +564,11 @@ change this, so Arc 1 is closed here.
 4. Experiment 4 (production source, 27 days): +2.1 %, short of the bar. Not built.
 Lesson: a gain that holds on one data source and shrinks to a fifth on the other is not ready to
 ship; and every claim here was fixed by a rule written before the run.
+
+
+### 2026-12-09 — Modularized: `docs/EXPERIMENTS.md`
+
+The three experiment notebooks were replaced by one runner and spec files in `experiments/`. The
+runner reproduced experiment 4 and experiment 2 exactly. The resume commands in the checkpoint table
+above refer to the removed notebooks; use `databricks bundle run skywatch_experiment -t dev
+--var="experiment=<name>"` (a re-run continues from the saved fits).

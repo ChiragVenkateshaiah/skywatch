@@ -148,9 +148,9 @@ variables:
     default: ""
 
   # --- Model 1: time-to-touchdown (src/train_eta.py) ---
-  wx_folds_schedule:
-    description: PAUSED or UNPAUSED — daily schedule of the checkpointed weather folds job.
-    default: PAUSED
+  experiment:
+    description: Name of the spec in experiments/ that skywatch_experiment runs.
+    default: weather_exp4_prod_sky
   wx_test_date:
     description: Held-out weather day for the weather experiment (docs/WEATHER_PLAN.md).
     default: "2026-11-01"

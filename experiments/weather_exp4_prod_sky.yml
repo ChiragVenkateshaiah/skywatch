@@ -1,0 +1,51 @@
+# Weather experiment 4 — do the sky features help on the production source? (docs/WEATHER_PLAN.md,
+# "Experiment 4"). Rule written 2026-12-09 before any fit; result: NOT confirmed (18/27, +2.1 %).
+name: weather_exp4_prod_sky
+description: B = 18 features; S = B + visibility + ceiling. The 27 monthly days of the production source, leave-days-out.
+data:
+  schema: skywatch.stream            # ADS-B Exchange, the champion's source
+  source: adsbx
+  weather_table: skywatch.stream.silver_metar
+folds:
+  kind: days
+  k: 5
+  days:
+    - 2024-06-01
+    - 2024-07-01
+    - 2024-08-01
+    - 2024-09-01
+    - 2024-10-01
+    - 2024-11-01
+    - 2024-12-01
+    - 2025-01-01
+    - 2025-02-01
+    - 2025-03-01
+    - 2025-04-01
+    - 2025-05-01
+    - 2025-06-01
+    - 2025-07-01
+    - 2025-08-01
+    - 2025-09-01
+    - 2025-11-01
+    - 2026-01-01
+    - 2026-03-01
+    - 2026-05-01
+    - 2026-06-01
+    - 2026-07-01
+    - 2026-08-01
+    - 2026-09-01
+    - 2026-10-01
+    - 2026-11-01
+    - 2026-12-01
+arms:
+  B: {}
+  S:
+    add: [wx_vis_sm, wx_ceiling_ft]
+seeds: [1, 2, 3]
+params_from: skywatch.ml.eta_touchdown@champion
+baseline: B
+results_table: skywatch.ml.weather_exp4_runner
+rule:
+  arm: S
+  clauses:
+    - {group: all, min_wins: 19, min_mean_gain: 0.02, worst_floor: -0.10}
