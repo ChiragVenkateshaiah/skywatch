@@ -210,7 +210,7 @@ for why).
 
 | Schema | Holds |
 |---|---|
-| `skywatch.core` | the landing Volume (`skywatch.core.landing`) + the original SkyWatch Lite demo tables |
+| `skywatch.core` | the landing Volume (`skywatch.core.landing`) + the first demo's tables |
 | `skywatch.stream` | the Arrival Manager pipeline — `bronze_*`, `silver_positions`, `gold_*`, and the scoring outputs (`predictions`, `demand_forecast`, `irregularity_flags`) |
 | `skywatch.ml` | registered models (`eta_touchdown`, `demand_forecast`) with `@champion` / `@challenger` aliases |
 
@@ -299,7 +299,7 @@ Model 2 fine-tune stays a documented option · **max 3 Apps, 24 h auto-stop** �
 
 ## Origins
 
-SkyWatch started as **"SkyWatch Lite"** — a minimal historical-airspace-analytics demo
+SkyWatch started as a minimal historical-airspace-analytics demo
 (`src/skywatch_lite.py`, `skywatch.core.gold_*`): a few minutes of ADS-B Exchange sample data
 through a medallion pipeline into one dashboard. That demo still deploys; the Arrival Manager is
-what it grew into.
+what it grew into. It is all one project, SkyWatch.
