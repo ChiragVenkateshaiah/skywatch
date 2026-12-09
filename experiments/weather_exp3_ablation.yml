@@ -1,0 +1,53 @@
+# Weather experiment 3 — what carries the gain? (docs/WEATHER_PLAN.md, "Experiment 3")
+# Rules written 2026-12-09 before the fits; they are *readings*, not a pass/fail: share of C's gain
+# per arm (era share >= 50 % withdraws the claim; sky/wind >= 80 %; flow >= 70 %; season < 25 % excludes).
+name: weather_exp3_ablation
+description: Arms W (wind), S (sky), F (signed flow), E (era), Q (season) against B; C kept for the shares.
+data:
+  schema: skywatch.wxtest            # adsb.lol days, built by wxtest_silver.py + build_gold.py
+  source: adsblol
+  weather_table: skywatch.wxtest.silver_metar
+folds:
+  kind: pairs
+  k: 5
+  pairs:
+      2024-01-12: 2024-01-18
+      2024-01-24: 2024-01-30
+      2024-01-25: 2025-01-14
+      2024-02-12: 2024-02-22
+      2024-03-09: 2024-03-14
+      2024-03-26: 2025-03-03
+      2024-03-27: 2026-03-13
+      2024-09-13: 2024-09-22
+      2024-11-03: 2025-11-17
+      2024-12-27: 2024-12-12
+      2024-12-28: 2025-12-23
+      2025-01-27: 2025-01-17
+      2025-02-11: 2025-02-24
+      2025-02-15: 2025-02-26
+      2025-04-06: 2026-04-13
+      2025-04-07: 2026-04-15
+      2026-01-06: 2025-01-28
+      2026-09-12: 2025-09-06
+      2026-11-04: 2025-11-29
+      2026-11-26: 2026-11-19
+arms:
+  B: {}
+  C:
+    add: [wx_headwind_kt, wx_crosswind_kt, wx_vis_sm, wx_ceiling_ft]
+  W:
+    add: [wx_headwind_kt, wx_crosswind_kt]
+  S:
+    add: [wx_vis_sm, wx_ceiling_ft]
+  F:
+    add: [wx_flow_kt]
+  E:
+    add: [era_day]
+  Q:
+    add: [doy_sin, doy_cos]
+seeds: [1, 2, 3]
+params_from: skywatch.ml.eta_touchdown@champion
+baseline: B
+results_table: skywatch.ml.weather_exp3_runner
+rule:
+  report_only: true
