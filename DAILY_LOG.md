@@ -195,3 +195,60 @@ no gap: every START follows an END, and anything done between them is recorded i
   5. Next roadmap item: doc-05 — model skips `search_docs` or does not cite after the repair
      (prompt or check change); CHAT-3 still waits for its trigger (measure from `chat_audit`).
   6. Golden-set runs only after a prompt / tool / loop change; OPT-4 skips the rest.
+
+<!-- checkpoint type=END ts=2026-12-09T07:16Z -->
+## 2026-12-09 · END · 07:16 UTC
+
+- **Since:** START 2026-11-22 17:47 UTC (no END was recorded after it; this entry covers 2026-12-04 to
+  2026-12-09, one long working session — the log has no gap from here).
+- **Done (merged PRs):** #58 search_docs also searches the question (chat-v2.2.2) · #59 launch README
+  + headroom rounding (SMALL-1) · #60 doc-05 citation / key-name checks (chat-v2.2.3, live golden
+  43/44) · #61 showcase video replaces the GIF · #62 architecture diagram · #63 roadmap re-rank
+  (Arc 0 done) · #64 chat question vanished after Enter on a fresh App (Streamlit 1.38 page-hash
+  widget id; `app/pagefix.py`) · #65 Arc 1 weather plan · #66 README says SkyWatch, not SkyWatch Lite
+  · #67 weather step 0 (METAR script, mix) · #68 experiment 2 result · #69 ablation · #70 experiment 4
+  + Arc 1 write-up. **Open:** #71 experiment framework (CI `test` + `validate` pass).
+- **Done (from the session, not git):**
+  - Deployed `chat-v2.2.3` to the App (2026-12-04); fix for the vanishing question verified on fresh
+    live starts (0/4 with one call, 3/3 with two); user then stopped the App.
+  - LinkedIn post: scheduled by the user (Monday).
+  - Data: 3 ADS-B Exchange days (2026-10-01, 11-01, 12-01) downloaded off-platform, uploaded to the
+    landing Volume, loaded in production (Bronze incremental, **Silver-only full refresh** because the
+    15-min watermark dropped the older days, then Gold). Production `silver_metar` (791 rows, 27 days).
+  - 40 adsb.lol days (20 fog + 20 clear, picked by seeded rule) converted off-platform
+    (`scripts/adsblol_history.py`), loaded into the **separate** schema `skywatch.wxtest`.
+  - Weather Arc 1, four experiments, pass rules written first: exp 1 unreliable (+15 % windy / -17.5 %
+    fog); exp 2 CONFIRMED on adsb.lol (fog 18/20, +11.7 %; clear +13.4 %); exp 3 ablation: visibility +
+    ceiling carry 90 %, era and season excluded; exp 4 on the production source NOT confirmed (18/27,
+    +2.1 %, rule 19 / +2 %). **Champion unchanged; no live weather path.**
+  - Framework: runner `src/run_experiment.py`, specs `experiments/*.yml`, `src/lib/experiments`; it
+    reproduced exp 4 (54/54 scores identical) and exp 2 (80/80) exactly; old notebooks / jobs removed.
+- **In progress:** branch `feat/experiment-runner` (+3 commits, pushed, PR #71, clean tree). Uncommitted:
+  none. Not re-run with the runner: exp 3 (report only).
+- **Decisions (user):** merge PRs in the order given; sky/wind ablation then production confirmation;
+  checkpoint every fit, one fold per run, daily resume job (later superseded: schedules stay paused);
+  keep the thin day 2024-03-27 (floor 3,000 rows); "Lite" bundle rename postponed; modularize as runner +
+  specs in git; keep `wxtest` and the local data until the runner was proven (it now is).
+- **Blockers / risks:** registered `skywatch.ml.eta_touchdown_wx` v1 (2-trial smoke) and v2
+  `@challenger` — **must not be promoted** (needs a live weather feed; exp 4 says the gain is small);
+  production tables hold no live data after 2026-11-30 (poller paused), so the App data is old; 2024
+  adsb.lol coverage is thin; Free Edition quota is not visible through the API.
+- **Live state:** App STOPPED (UNAVAILABLE); warehouse RUNNING (started by this session's queries,
+  auto-stops ~10 min after the last one); 13 schedules, all PAUSED; 0 active runs; CLI access token
+  expires 2026-12-09 07:59 UTC (refresh token status unknown — if a command fails, `databricks auth
+  login --profile skywatch`); local data 4.4 GB under `/home/chirag/data` (`skywatch_adsblol`,
+  `adsblol_hist`, `skywatch_backfill`).
+- **Next:**
+  1. Merge #71: `! gh pr merge 71 --merge` (CI green).
+  2. Clean up (user to confirm): `DROP SCHEMA skywatch.wxtest CASCADE`; delete `~/data/adsblol_hist`
+     and `~/data/skywatch_adsblol` (keep `skywatch_backfill` until the 3 days are final); optionally
+     the unused `skywatch.ml.weather_*` tables after noting their results (they are in
+     `docs/WEATHER_PLAN.md`).
+  3. Plan Arc 2 (AGENT-ML): an agent that writes a spec in `experiments/`, a human approves, the runner
+     runs it, the agent reads `ml.experiment_runs` (see `docs/EXPERIMENTS.md`). Write
+     `docs/AGENT_ML_PLAN.md` first, rules before code.
+  4. Other open items: doc-05 prompt rule (about 70 calls, optional); re-record dashboard/chat clips
+     after `scripts/demo_ready.py` and between 12:00 and 23:00 UTC; "Lite" bundle rename (changes
+     deployment state, own careful step); re-run exp 3 on the runner only if a reproduction is wanted.
+  5. Before any App demo: refresh data (`scripts/demo_ready.py`), start the App, confirm the freshness
+     pill; stop App and warehouse afterwards.
