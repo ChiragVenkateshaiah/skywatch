@@ -514,3 +514,53 @@ the live feed only needs those two METAR fields.
 
 **Still open:** (1) all of this is on adsb.lol days; the production source (ADS-B Exchange) and the
 champion were not part of it; (2) fixed hyper-parameters; (3) thin 2024 coverage.
+
+
+### 2026-12-09 — Experiment 4: does the sky effect hold on the production data? (rule written first)
+
+**Data:** `skywatch.stream` (ADS-B Exchange, the champion's source), the 27 monthly days that have
+METAR in `skywatch.stream.silver_metar` (2024-06-01 ... 2026-12-01; the 2025-09 to 2026-06 days are
+sparse, ~4,000 rows each). **Arms:** B = the 18 features; S = B + visibility + ceiling (the arm the
+ablation found). **Design:** leave-days-out, 5 folds (the sorted days dealt out in turn), the
+champion's hyper-parameters, 3 seeds: 30 fits, checkpointed per fit; results in
+`skywatch.ml.weather_prod_folds`. The champion is not scored (it saw most of these days).
+
+**Pass rule — "the sky features help on the production source" only if all three hold:**
+1. S beats B on **at least 19 of the 27 days** (chance alone: about 2.6 %);
+2. the **mean gain is at least 2 %**;
+3. **no day is worse than -10 %** (a sign of a fragile model).
+
+Fewer than 19 wins or a gain below 2 % → "not confirmed on production data": the live path is not
+built, and the result stays an offline finding on adsb.lol days.
+
+
+### 2026-12-09 — Experiment 4 result: NOT confirmed on the production source (and what that means)
+
+Job `skywatch_weather_prodcheck` (4 min, 30 fits), table `skywatch.ml.weather_prod_folds`. B vs S
+(= B + visibility + ceiling) over the 27 monthly days of `skywatch.stream`:
+
+**S won 18 of 27 days (need 19) · mean gain +2.1 % (need +2.0 %) · worst day -5.6 % (floor -10 %)
+→ by the rule, NOT CONFIRMED** (it missed on the win count by one day).
+
+Biggest gains: 2026-11-01 (+11.9 %, the windy day), 2026-06-01 (+9.7 %, IFR), 2024-08-01 (+9.8 %),
+2026-03-01 (+7.7 %), 2024-09-01 (+7.1 %); biggest losses: 2025-03-01 (-5.6 %), 2024-12-01 (-2.9 %).
+
+**Reading.** The sky features help much less on the production source (+2 %) than on the adsb.lol
+days (+11 %). Possible reasons, not tested: B is weaker on adsb.lol (thin 2024 coverage), so there is
+more to gain; the adsb.lol set has 20 foggy days against 4 in the production days; 12 of the 27
+production days are sparse (180 s cadence). The honest summary is **"a real but small effect on the
+production source, below the bar I set"**.
+
+**Decision per the rules: no live weather path (step 5), no change to the champion.** Weather stays
+an offline finding. A larger production-source test would need more production-source days with
+fog (the ADS-B Exchange archive has only the 1st of each month); that is the only thing that could
+change this, so Arc 1 is closed here.
+
+**Arc 1 summary (for the model card, README and any post):**
+1. Experiment 1 (ADS-B Exchange, 8 features, 2 test days): +15 % on a windy day, -17.5 % on a fog day.
+   Not reliable; it was noise-dominated.
+2. Experiment 2 (adsb.lol, 40 days, 4 features): +11.7 % on fog days and +13.4 % on clear days.
+3. Experiment 3 (ablation): visibility and ceiling give 90 % of it; era and season are excluded.
+4. Experiment 4 (production source, 27 days): +2.1 %, short of the bar. Not built.
+Lesson: a gain that holds on one data source and shrinks to a fifth on the other is not ready to
+ship; and every claim here was fixed by a rule written before the run.

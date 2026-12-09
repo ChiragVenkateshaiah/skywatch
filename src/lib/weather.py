@@ -102,3 +102,18 @@ def fog_verdict(fog_gains: list[float], clear_gains: list[float]) -> tuple[bool,
     text = (f"fog days won {wins}/{len(fog_gains)} (need 15) | mean fog gain {mean_fog:+.1%} (need +2.0%) | "
             f"mean clear-day change {mean_clear:+.1%} (floor -1.0%)")
     return passed, text
+
+
+def make_day_folds(days: list[str], k: int = 5) -> list[list[str]]:
+    """k lists of held-out days: the sorted days dealt out in turn, each day in exactly one fold."""
+    return [sorted(days)[i::k] for i in range(k)]
+
+
+def prod_verdict(gains: list[float]) -> tuple[bool, str]:
+    """The pass rule of experiment 4 (docs/WEATHER_PLAN.md). Gains are fractions, (B - S) / B per day."""
+    wins = sum(g > 0 for g in gains)
+    mean, worst = sum(gains) / len(gains), min(gains)
+    passed = wins >= 19 and mean >= 0.02 and worst >= -0.10
+    text = (f"S won {wins}/{len(gains)} days (need 19) | mean gain {mean:+.1%} (need +2.0%) | "
+            f"worst day {worst:+.1%} (floor -10%)")
+    return passed, text

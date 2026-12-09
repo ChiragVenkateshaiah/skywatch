@@ -44,6 +44,10 @@ before it can replace `@champion`.
 - Archive data is entirely **clear-weather days** (the monthly snapshots that exist) — no
   evidence this generalizes to weather-driven approach patterns (extended vectoring, different
   runway configurations).
+- **Weather was tested and not adopted** (Arc 1, `docs/WEATHER_PLAN.md`): adding METAR visibility
+  and cloud ceiling lowered MAE by 11 % on 40 held-out days of another ADS-B source (adsb.lol) but
+  by only 2.1 % on this model's own source (27 monthly days; 18 of 27 days better, the bar was 19).
+  The champion uses no weather feature.
 - Crowd-sourced ADS-B coverage is denser near the airport and thins with distance/altitude —
   the accuracy gradient by distance band partly reflects this, not just task difficulty.
 - No adversarial or out-of-distribution testing performed; a wildly anomalous flight profile
