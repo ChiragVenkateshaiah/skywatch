@@ -442,3 +442,75 @@ Fog days where C lost: 2024-02-12 (-4.1 %, a partial day), 2026-09-12 (-1.8 %); 
   (visibility, ceiling). 2 minutes of serverless per fold, no new data.
 - *Is it an era proxy?* Re-run with the 2025-2026 days only, or add a "day index" feature to B.
 - *Then:* the live weather path (plan step 5) and a gate run against the champion on the same source.
+
+### 2026-12-09 — Experiment 3: what carries the gain? (rules written before any new fit)
+
+Same 40 days, folds, seeds and champion hyper-parameters as experiment 2; B and C are **not re-run**
+(their 30 fits stay in `skywatch.ml.weather_folds`). Four new arms, 60 more fits, appended to the same
+table:
+
+| Arm | Features | Question |
+|---|---|---|
+| W | B + headwind, crosswind | does wind alone do it? |
+| S | B + visibility, ceiling | does sky alone do it? |
+| F | B + one signed number, `wx_flow_kt` = wind component along the 08/26 axis, west positive | does the runway flow (east/west) explain it? |
+| E | B + `era_day` (days since 2024-01-01), **no weather** | is it just the data era / coverage? |
+
+Gain of an arm = mean over the 40 days of (B − arm) / B; "share" = arm gain / C gain (C = +12.6 %
+over all 40 days, from experiment 2).
+
+**Reading rules:**
+1. **Era proxy:** E share >= 50 % → the weather result is suspect (era explains half or more);
+   the claim is withdrawn until a source-balanced test exists.
+2. **Wind carries it:** W share >= 80 %. **Sky carries it:** S share >= 80 %. If neither, both
+   contribute (they may overlap).
+3. **Runway flow explains it:** F share >= 70 % (one physical number does most of the work).
+4. Shares are reported for fog days and clear days separately; the rule is applied to all 40.
+
+
+### 2026-12-09 — Experiment 3 result, and one more confounder to rule out (rule written before the run)
+
+Shares of C's gain (+12.6 % over all 40 days; 60 fits, table `skywatch.ml.weather_folds`):
+
+| Arm | Gain | Share | Wins fog / clear |
+|---|---|---|---|
+| C all four | +12.6 % | 100 % | 18/20 · 18/20 |
+| **S sky only** (visibility, ceiling) | +11.4 % | **90 %** | 18/20 · 18/20 |
+| F signed east/west flow | +7.5 % | 59 % | 14/20 · 17/20 |
+| W wind only | +4.2 % | 33 % | 12/20 · 14/20 |
+| E era (day index), no weather | -1.4 % | -11 % | 8/20 · 8/20 |
+
+By the reading rules: **not an era proxy** (rule 1: E share -11 % < 50 %); **sky carries it** (rule 2:
+S share 90 % >= 80 %); wind alone does not (33 %); runway flow explains part (59 % < 70 %, rule 3 not met).
+
+**Open confounder: season.** Visibility and ceiling follow the seasons (winter low cloud), and the
+base model has no season feature (only hour of day and day of week). Arm **Q = B + `doy_sin`,
+`doy_cos`** (day of year, no weather). **Rule:** Q share >= 50 % → season explains at least half of
+the sky gain, and the claim becomes "season, with weather as its marker" until tested further. Q
+share < 25 % → season is excluded. In between: partly.
+
+
+### 2026-12-09 — Experiment 3 final: sky carries the gain; era and season are excluded
+
+Arm Q (season, no weather): **-1.0 % overall (share -8 %)**, 10/20 wins on both fog and clear days.
+By the rule (Q share < 25 %) **season is excluded**; era was excluded already (E: -1.4 %, share -11 %).
+The same 40 days, folds, seeds and hyper-parameters; table `skywatch.ml.weather_folds` (105 fits).
+
+| Arm | Adds to the 18 features | Gain over B | Wins (fog · clear) |
+|---|---|---|---|
+| C | headwind, crosswind, visibility, ceiling | +12.6 % | 18 · 18 |
+| **S** | **visibility, ceiling** | **+11.4 %** (90 % of C) | 18 · 18 |
+| F | signed east/west flow | +7.5 % | 14 · 17 |
+| W | headwind, crosswind | +4.2 % | 12 · 14 |
+| E | day index (era), no weather | -1.4 % | 8 · 8 |
+| Q | day of year (season), no weather | -1.0 % | 10 · 10 |
+
+**Finding.** Two numbers from the METAR, visibility and cloud ceiling, give almost the whole gain,
+on clear days as much as on fog days (clear = VFR, but a ceiling of 3,500 ft still differs from no
+cloud). Wind adds little once sky is known. **Hypothesis, not tested:** ceiling and visibility decide
+whether approaches are flown visually or on instruments, which changes spacing and speeds. The
+candidate for any live use is therefore the simple model **B + visibility + ceiling (arm S)**, and
+the live feed only needs those two METAR fields.
+
+**Still open:** (1) all of this is on adsb.lol days; the production source (ADS-B Exchange) and the
+champion were not part of it; (2) fixed hyper-parameters; (3) thin 2024 coverage.
