@@ -430,3 +430,25 @@ over all 40 days, from experiment 2).
    contribute (they may overlap).
 3. **Runway flow explains it:** F share >= 70 % (one physical number does most of the work).
 4. Shares are reported for fog days and clear days separately; the rule is applied to all 40.
+
+
+### 2026-12-09 — Experiment 3 result, and one more confounder to rule out (rule written before the run)
+
+Shares of C's gain (+12.6 % over all 40 days; 60 fits, table `skywatch.ml.weather_folds`):
+
+| Arm | Gain | Share | Wins fog / clear |
+|---|---|---|---|
+| C all four | +12.6 % | 100 % | 18/20 · 18/20 |
+| **S sky only** (visibility, ceiling) | +11.4 % | **90 %** | 18/20 · 18/20 |
+| F signed east/west flow | +7.5 % | 59 % | 14/20 · 17/20 |
+| W wind only | +4.2 % | 33 % | 12/20 · 14/20 |
+| E era (day index), no weather | -1.4 % | -11 % | 8/20 · 8/20 |
+
+By the reading rules: **not an era proxy** (rule 1: E share -11 % < 50 %); **sky carries it** (rule 2:
+S share 90 % >= 80 %); wind alone does not (33 %); runway flow explains part (59 % < 70 %, rule 3 not met).
+
+**Open confounder: season.** Visibility and ceiling follow the seasons (winter low cloud), and the
+base model has no season feature (only hour of day and day of week). Arm **Q = B + `doy_sin`,
+`doy_cos`** (day of year, no weather). **Rule:** Q share >= 50 % → season explains at least half of
+the sky gain, and the claim becomes "season, with weather as its marker" until tested further. Q
+share < 25 % → season is excluded. In between: partly.

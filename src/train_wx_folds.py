@@ -45,7 +45,8 @@ TARGET = ETA_TARGET
 FEATURES = {"B": list(ETA_FEATURES), "C": list(ETA_FEATURES) + PHYSICAL_FEATURES}
 # experiment 3 (docs/WEATHER_PLAN.md): what carries the gain? W wind, S sky, F signed flow, E era (no weather)
 FEATURES.update({"W": list(ETA_FEATURES) + WIND_FEATURES, "S": list(ETA_FEATURES) + SKY_FEATURES,
-                 "F": list(ETA_FEATURES) + ["wx_flow_kt"], "E": list(ETA_FEATURES) + ["era_day"]})
+                 "F": list(ETA_FEATURES) + ["wx_flow_kt"], "E": list(ETA_FEATURES) + ["era_day"],
+                 "Q": list(ETA_FEATURES) + ["doy_sin", "doy_cos"]})   # Q: season, no weather
 days = sorted([*DAY_PAIRS, *DAY_PAIRS.values()])
 
 if not spark.catalog.tableExists(f"{SCHEMA}.gold_arrival_tracks"):
@@ -63,6 +64,8 @@ sdf = add_eta_features(
 ).withColumn("baseline_pred", F.col("dist_to_apt_nm") / F.col("gs_kt") * 60)
 pdf = eta_pandas(sdf.select("seg_id", "obs_date", "snapshot_ts", TARGET, "baseline_pred", *ETA_FEATURES).toPandas())
 pdf = add_weather_features(pdf, spark.table(f"{SCHEMA}.silver_metar").toPandas())
+_doy = pd.to_datetime(pdf.obs_date).dt.dayofyear.to_numpy() / 365.25 * 2 * np.pi
+pdf["doy_sin"], pdf["doy_cos"] = np.sin(_doy), np.cos(_doy)
 pdf["era_day"] = (pd.to_datetime(pdf.obs_date) - pd.Timestamp("2024-01-01")).dt.days.astype("float64")
 
 per_day = pdf.groupby("obs_date").size()
@@ -136,7 +139,7 @@ mae = res.groupby(["day", "kind", "arm"])["mae"].mean().unstack("arm")
 gains = {arm: ((mae["B"] - mae[arm]) / mae["B"]) for arm in mae.columns if arm != "B"}
 if "W" in gains:
     cg = gains["C"].mean()
-    for arm in ["C", "W", "S", "F", "E"]:
+    for arm in ["C", "W", "S", "F", "E", "Q"]:
         g = gains[arm]
         print(f"arm {arm}: gain all {g.mean():+.1%} (share of C {g.mean() / cg:.0%}) | fog {g.xs('fog', level='kind').mean():+.1%}"
               f" | clear {g.xs('clear', level='kind').mean():+.1%}")
