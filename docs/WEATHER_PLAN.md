@@ -452,3 +452,29 @@ base model has no season feature (only hour of day and day of week). Arm **Q = B
 `doy_cos`** (day of year, no weather). **Rule:** Q share >= 50 % → season explains at least half of
 the sky gain, and the claim becomes "season, with weather as its marker" until tested further. Q
 share < 25 % → season is excluded. In between: partly.
+
+
+### 2026-12-09 — Experiment 3 final: sky carries the gain; era and season are excluded
+
+Arm Q (season, no weather): **-1.0 % overall (share -8 %)**, 10/20 wins on both fog and clear days.
+By the rule (Q share < 25 %) **season is excluded**; era was excluded already (E: -1.4 %, share -11 %).
+The same 40 days, folds, seeds and hyper-parameters; table `skywatch.ml.weather_folds` (105 fits).
+
+| Arm | Adds to the 18 features | Gain over B | Wins (fog · clear) |
+|---|---|---|---|
+| C | headwind, crosswind, visibility, ceiling | +12.6 % | 18 · 18 |
+| **S** | **visibility, ceiling** | **+11.4 %** (90 % of C) | 18 · 18 |
+| F | signed east/west flow | +7.5 % | 14 · 17 |
+| W | headwind, crosswind | +4.2 % | 12 · 14 |
+| E | day index (era), no weather | -1.4 % | 8 · 8 |
+| Q | day of year (season), no weather | -1.0 % | 10 · 10 |
+
+**Finding.** Two numbers from the METAR, visibility and cloud ceiling, give almost the whole gain,
+on clear days as much as on fog days (clear = VFR, but a ceiling of 3,500 ft still differs from no
+cloud). Wind adds little once sky is known. **Hypothesis, not tested:** ceiling and visibility decide
+whether approaches are flown visually or on instruments, which changes spacing and speeds. The
+candidate for any live use is therefore the simple model **B + visibility + ceiling (arm S)**, and
+the live feed only needs those two METAR fields.
+
+**Still open:** (1) all of this is on adsb.lol days; the production source (ADS-B Exchange) and the
+champion were not part of it; (2) fixed hyper-parameters; (3) thin 2024 coverage.
