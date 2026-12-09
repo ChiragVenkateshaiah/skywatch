@@ -140,3 +140,22 @@ real check.
 both sides of the exchange (here the widget ids) instead of guessing, and keep debug code out of
 the fix (a debug build "worked" once by timing luck).
 
+## Weather: a result that did not survive a second source (2026-12)
+
+**What happened.** A first test on two days said weather gave +15 % on a windy day and -17.5 % on a
+fog day. The honest reading was "noise", so a 40-day test with the pass rule written first was built.
+It gave +11.7 % on fog days (18 of 20 won) and, unexpectedly, +13.4 % on clear days. An ablation
+traced 90 % of it to two numbers (visibility, ceiling) and excluded era and season. The same test on
+the model's own data source gave only +2.1 %, one day short of the bar. Nothing shipped.
+
+**Lessons.**
+1. **Write the pass rule before the run**, and keep it when the result is borderline. Here it saved
+   a claim that would not have held.
+2. **A test day is not evidence; a set of days is.** Two single days contradicted each other.
+3. **Ask "why did the clear days gain too?"** An effect that is bigger than the hypothesis allows is
+   a signal to look for a confounder (era, season, source), not to celebrate.
+4. **A gain on one data source must be re-checked on the production source** before any live work.
+5. **Checkpoint every unit of work** (each fit, each uploaded day). A stopped run then costs minutes.
+6. A **watermark in a streaming step drops older days** when a backfill adds several days at once;
+   check Silver per day after a backfill.
+

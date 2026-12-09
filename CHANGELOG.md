@@ -11,6 +11,13 @@ README's "Origins" section cover it. This changelog starts the discipline at 1.0
 
 ## [Unreleased]
 
+### Added
+- Arc 1 weather experiments (`docs/WEATHER_PLAN.md`): METAR history (`scripts/metar_local.py`), any-day
+  ADS-B history from adsb.lol (`scripts/adsblol_history.py`), fog/clear day picker, a checkpointed
+  leave-days-out comparison (`src/train_wx_folds.py`, `src/train_prod_check.py`), `src/lib/weather.py`.
+  Result: visibility and ceiling help on adsb.lol days (+11 %) and little on the production source
+  (+2.1 %, below the pre-set bar); no model changed.
+
 ### Fixed
 - App: the chat question vanished after Enter on a freshly started App (and the `/chat` link showed
   "Page not found"). Streamlit 1.38 gave the first run after a page switch another page hash, so
