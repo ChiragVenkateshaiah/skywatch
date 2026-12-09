@@ -396,3 +396,12 @@ schedule (01:30 UTC)** that does the next unfinished fold by itself and **pauses
 30 fits are in. The schedule is switched on only after the build and the first fold have worked
 (`--var=wx_folds_schedule=UNPAUSED`; to stop it: deploy without that variable, or pause the job).
 A change of the data after fits exist makes the job refuse to continue.
+
+### 2026-12-07 — Table build done; one thin day, decision before any fit
+
+All 40 days built in `skywatch.wxtest` (933,288 training rows; median 24,232 per day). One fog day,
+**2024-03-27**, has only 3,413 rows (139 confirmed landings; 1,105 landings were detected): the
+receivers did not see the last low part of the approach (5th-percentile altitude within 4 nm: 1,525 ft
+against 750 ft on 2025-02-01), so few landings are "confirmed". **Decision (user): keep the day; the
+per-day floor is lowered from 5,000 to 3,000 rows, before any model was fitted.** Limit to state
+with the result: that day's score is noisier.

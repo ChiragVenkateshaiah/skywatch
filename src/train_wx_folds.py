@@ -62,7 +62,7 @@ pdf = eta_pandas(sdf.select("seg_id", "obs_date", "snapshot_ts", TARGET, "baseli
 pdf = add_weather_features(pdf, spark.table(f"{SCHEMA}.silver_metar").toPandas())
 
 per_day = pdf.groupby("obs_date").size()
-missing = [d for d in days if per_day.get(d, 0) < 5000]
+missing = [d for d in days if per_day.get(d, 0) < 3000]   # floor lowered from 5,000 before any fit (2024-03-27: 3,413 rows)
 print(f"{len(pdf):,} rows | {per_day.size} days | weather coverage {pdf.wx_vis_sm.notna().mean():.1%} | "
       f"thin or missing days: {missing}")
 if missing:
