@@ -148,6 +148,18 @@ variables:
     default: ""
 
   # --- Model 1: time-to-touchdown (src/train_eta.py) ---
+  wx_folds_schedule:
+    description: PAUSED or UNPAUSED — daily schedule of the checkpointed weather folds job.
+    default: PAUSED
+  wx_test_date:
+    description: Held-out weather day for the weather experiment (docs/WEATHER_PLAN.md).
+    default: "2026-11-01"
+  wx_ablation_table:
+    description: Table (in <catalog>.ml) the weather experiment writes its MAE rows to.
+    default: weather_ablation
+  wx_register_model:
+    description: Register the weather model as eta_touchdown_wx@challenger ("false" for a check run).
+    default: "true"
   eta_test_date:
     description: Held-out test day for Model 1 (the most recent backfill day).
     default: "2026-09-01"

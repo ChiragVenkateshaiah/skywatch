@@ -1,0 +1,58 @@
+# SkyWatch — weather experiment 2 (docs/WEATHER_PLAN.md). Touches no production table and no model
+# alias. Two jobs, so a quota stop never repeats the table build:
+#   databricks bundle run skywatch_weather_build -t dev   # test load into skywatch.wxtest + Gold (once)
+#   databricks bundle run skywatch_weather_folds -t dev   # the next unfinished fold (6 fits)
+# The folds job is checkpointed after every fit, also runs daily on its own (one fold a day), and
+# pauses its schedule when all 30 fits are done.
+
+resources:
+  jobs:
+    skywatch_weather_build:
+      name: skywatch-weather-build
+      max_concurrent_runs: 1
+      tags:
+        project: skywatch
+        component: ml
+      tasks:
+        - task_key: silver
+          notebook_task:
+            notebook_path: ../src/wxtest_silver.py
+            base_parameters:
+              schema: ${var.catalog}.wxtest
+              landing: /Volumes/${var.catalog}/wxtest/landing
+        - task_key: gold
+          depends_on:
+            - task_key: silver
+          notebook_task:
+            notebook_path: ../src/build_gold.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: wxtest
+              apt_elev_ft: ${var.apt_elev_ft}
+              mode: "full"
+      queue:
+        enabled: true
+
+    skywatch_weather_folds:
+      name: skywatch-weather-folds
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        project: skywatch
+        component: ml
+      tasks:
+        - task_key: folds
+          notebook_task:
+            notebook_path: ../src/train_wx_folds.py
+            base_parameters:
+              schema: ${var.catalog}.wxtest
+              champion_model: ${var.catalog}.ml.eta_touchdown
+              results_table: ${var.catalog}.ml.weather_folds
+              folds_per_run: "1"
+              job_id: "{{job.id}}"
+      schedule:
+        quartz_cron_expression: "0 30 1 * * ?"   # daily 01:30 UTC
+        timezone_id: UTC
+        pause_status: ${var.wx_folds_schedule}
+      queue:
+        enabled: true
