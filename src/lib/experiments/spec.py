@@ -51,6 +51,11 @@ class Experiment:
         return any(c in CALENDAR_COLUMNS for cols in self.arms.values() for c in cols)
 
 
+def _day(x) -> str:
+    """YAML turns an unquoted 2024-06-01 into a date object; days are always ISO text here."""
+    return x.isoformat() if hasattr(x, "isoformat") else str(x)
+
+
 def spec_hash(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
 
@@ -69,12 +74,12 @@ def load(path: str | Path) -> Experiment:
             raise ValueError(f"arm {name}: unknown columns {bad}")
     f = raw["folds"]
     if f["kind"] == "pairs":
-        pairs = dict(f["pairs"])
+        pairs = {_day(k): _day(v) for k, v in f["pairs"].items()}
         days, folds = sorted([*pairs, *pairs.values()]), pair_folds(pairs, f["k"])
         groups = {"fog": sorted(pairs), "clear": sorted(pairs.values())} if f.get("names") is None else {
             f["names"][0]: sorted(pairs), f["names"][1]: sorted(pairs.values())}
     elif f["kind"] == "days":
-        days = sorted(f["days"])
+        days = sorted(_day(d) for d in f["days"])
         folds, groups = day_folds(days, f["k"]), {}
     else:
         raise ValueError(f"unknown folds kind {f['kind']!r}")

@@ -78,6 +78,14 @@ def test_the_arc1_specs_load_and_match_what_was_written_in_the_plan():
     assert len({e2.spec_hash, e3.spec_hash, e4.spec_hash}) == 3
 
 
+def test_days_are_text_not_yaml_dates():
+    for name in ("weather_exp2_fog", "weather_exp4_prod_sky"):
+        e = spec.load(SPECS / f"{name}.yml")
+        assert all(isinstance(d, str) and len(d) == 10 for d in e.days)
+        assert all(isinstance(d, str) for f in e.folds for d in f)
+        assert all(isinstance(d, str) for g in e.groups.values() for d in g)
+
+
 def test_a_bad_spec_is_refused(tmp_path):
     p = tmp_path / "bad.yml"
     p.write_text((SPECS / "weather_exp4_prod_sky.yml").read_text().replace("wx_vis_sm", "wx_nonsense"))
