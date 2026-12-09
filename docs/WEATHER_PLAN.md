@@ -405,3 +405,40 @@ receivers did not see the last low part of the approach (5th-percentile altitude
 against 750 ft on 2025-02-01), so few landings are "confirmed". **Decision (user): keep the day; the
 per-day floor is lowered from 5,000 to 3,000 rows, before any model was fitted.** Limit to state
 with the result: that day's score is noisier.
+
+
+### 2026-12-09 — Experiment 2: result (all 30 fits, 40 held-out days, data in `skywatch.wxtest`)
+
+Table `skywatch.ml.weather_folds`; MAE in minutes, mean of 3 seeds (seed noise of B: 0.8 %).
+B = 18 features, C = B + headwind, crosswind, visibility, ceiling. Same champion hyper-parameters.
+
+**Pass rule (written before the run):** fog days won **18 of 20** (need 15); mean fog gain **+11.7 %**
+(need +2 %); mean clear-day change **+13.4 %** (floor -1 %). **By the rule: CONFIRMED.**
+
+| | Fog days (20) | Clear days (20) |
+|---|---|---|
+| C better than B | 18 | 18 |
+| Median gain | +12.3 % | +9.7 % |
+| Range | -4.1 % to +27.7 % | -3.6 % to +37.3 % |
+
+Fog days where C lost: 2024-02-12 (-4.1 %, a partial day), 2026-09-12 (-1.8 %); 2025-04-06 was flat
+(+0.5 %). On the rows reported in IFR (every fog day has some), C beat B on 16 of 20 days.
+
+**What the result does and does not say.**
+1. Weather helps Model 1 on this data, on many held-out days of both kinds (36 of 40 better).
+   Experiment 1 (one windy day +15 %, one fog day -17.5 %) was noise-dominated; this one is not
+   (40 days, seed noise 0.8 %).
+2. **The gain is not specific to fog:** clear days gained as much as fog days (+13.4 % mean). So the
+   result is "wind and sky information helps", not "fog needs special handling". The pass rule asked
+   about fog; the clear-day clause only guarded against harm.
+3. **The cause is not known.** Surface wind sets the runway flow (east or west), which changes the
+   approach path; that is physical and useful. But the features could also mark the data era or
+   receiver coverage (2024 days are thinner). Not tested yet.
+4. Limits: fixed hyper-parameters (not tuned per arm); adsb.lol only, with thin 2024 coverage; the
+   champion was trained on a different source, so **C is not compared with the champion here**.
+
+**Open next steps (each needs its own decision):**
+- *Which features carry the gain?* Ablation: wind only (headwind, crosswind) vs sky only
+  (visibility, ceiling). 2 minutes of serverless per fold, no new data.
+- *Is it an era proxy?* Re-run with the 2025-2026 days only, or add a "day index" feature to B.
+- *Then:* the live weather path (plan step 5) and a gate run against the champion on the same source.
