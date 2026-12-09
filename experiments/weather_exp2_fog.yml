@@ -1,6 +1,7 @@
 # Weather experiment 2 — does weather help Model 1 in fog? (docs/WEATHER_PLAN.md, "Experiment 2")
 # Rule written 2026-12-07 before any fit; run 2026-12-07/09. Spec reconstructed from the notebook
-# `train_wx_folds.py` as run (the 18 features plus 4 physical weather columns).
+# `train_wx_folds.py` as run (removed in the runner PR; see git history). The runner reproduces its
+# results exactly (80 of 80 day scores identical).
 name: weather_exp2_fog
 description: B = 18 features; C = B + headwind, crosswind, visibility, ceiling. 20 fog days, each held out with a clear day of the same month.
 data:

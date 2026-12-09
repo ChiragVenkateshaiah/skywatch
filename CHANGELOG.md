@@ -12,6 +12,9 @@ README's "Origins" section cover it. This changelog starts the discipline at 1.0
 ## [Unreleased]
 
 ### Added
+- Experiment framework (`docs/EXPERIMENTS.md`): spec files `experiments/*.yml`, `src/lib/experiments`,
+  one generic runner `src/run_experiment.py` + job `skywatch_experiment`, audit table
+  `ml.experiment_runs`. Reproduces experiments 2 and 4 exactly; replaces three duplicated notebooks.
 - Arc 1 weather experiments (`docs/WEATHER_PLAN.md`): METAR history (`scripts/metar_local.py`), any-day
   ADS-B history from adsb.lol (`scripts/adsblol_history.py`), fog/clear day picker, a checkpointed
   leave-days-out comparison (`src/train_wx_folds.py`, `src/train_prod_check.py`), `src/lib/weather.py`.

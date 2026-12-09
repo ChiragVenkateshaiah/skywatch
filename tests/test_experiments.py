@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from lib.experiments import checkpoint, features, folds, rules, spec  # noqa: E402
-from lib.weather import fog_verdict, prod_verdict  # noqa: E402
 
 SPECS = ROOT / "experiments"
 
@@ -36,17 +35,19 @@ def test_rule_clauses_all_must_hold():
     assert not rules.evaluate(clauses, bad, groups)[0]            # too few wins
 
 
-def test_the_generic_rule_matches_the_two_hand_written_ones():
+def test_the_two_arc1_rules_as_clauses():
     groups = {"fog": [f"f{i}" for i in range(20)], "clear": [f"c{i}" for i in range(20)]}
     fog_c = [rules.Clause("fog", min_wins=15, min_mean_gain=0.02), rules.Clause("clear", min_mean_gain=-0.01)]
-    prod_c = [rules.Clause("all", min_wins=19, min_mean_gain=0.02, worst_floor=-0.10)]
-    for fog_g, clear_g in [([0.05] * 15 + [-0.01] * 5, [0.0] * 20), ([0.05] * 14 + [-0.01] * 6, [0.0] * 20),
-                           ([0.01] * 20, [0.0] * 20), ([0.05] * 20, [-0.02] * 20)]:
+    for fog_g, clear_g, expect in [([0.05] * 15 + [-0.01] * 5, [0.0] * 20, True),
+                                   ([0.05] * 14 + [-0.01] * 6, [0.0] * 20, False),     # too few wins
+                                   ([0.01] * 20, [0.0] * 20, False),                    # gain too small
+                                   ([0.05] * 20, [-0.02] * 20, False)]:                 # clear days worse
         gains = {**{f"f{i}": g for i, g in enumerate(fog_g)}, **{f"c{i}": g for i, g in enumerate(clear_g)}}
-        assert rules.evaluate(fog_c, gains, groups)[0] == fog_verdict(fog_g, clear_g)[0]
-    for g in ([0.04] * 19 + [-0.01] * 8, [0.04] * 18 + [-0.01] * 9, [0.015] * 27, [0.05] * 26 + [-0.12]):
-        gains = {f"d{i}": x for i, x in enumerate(g)}
-        assert rules.evaluate(prod_c, gains, {})[0] == prod_verdict(g)[0]
+        assert rules.evaluate(fog_c, gains, groups)[0] is expect
+    prod_c = [rules.Clause("all", min_wins=19, min_mean_gain=0.02, worst_floor=-0.10)]
+    for g, expect in [([0.04] * 19 + [-0.01] * 8, True), ([0.04] * 18 + [-0.01] * 9, False),
+                      ([0.015] * 27, False), ([0.05] * 26 + [-0.12], False)]:
+        assert rules.evaluate(prod_c, {f"d{i}": x for i, x in enumerate(g)}, {})[0] is expect
 
 
 def test_checkpoint_pending_and_the_data_guard():

@@ -58,19 +58,6 @@ def test_runway_components():
     assert all(math.isnan(x) for x in w.runway_components(math.nan, 6))
 
 
-def test_folds_test_every_day_once_with_its_pair():
-    pairs = {f"2025-01-{i:02d}": f"2024-01-{i:02d}" for i in range(1, 21)}
-    folds = w.make_folds(list(pairs), pairs)
-    days = [d for f in folds for d in f]
-    assert len(folds) == 5 and all(len(f) == 8 for f in folds) and len(days) == len(set(days)) == 40
-    assert all(pairs[d] in f for f in folds for d in f if d in pairs)
-
-
-def test_the_pass_rule_needs_all_three():
-    assert w.fog_verdict([0.05] * 15 + [-0.01] * 5, [0.0] * 20)[0]
-    assert not w.fog_verdict([0.05] * 14 + [-0.01] * 6, [0.0] * 20)[0]       # too few wins
-    assert not w.fog_verdict([0.01] * 20, [0.0] * 20)[0]                     # gain too small
-    assert not w.fog_verdict([0.05] * 20, [-0.02] * 20)[0]                   # clear days got worse
 
 
 def test_signed_flow_tells_west_from_east():
@@ -79,13 +66,3 @@ def test_signed_flow_tells_west_from_east():
     assert math.isnan(w.signed_headwind(math.nan, 6))
     out = w.add_weather_features(_pos("2026-11-01 13:30"), _metar())
     assert round(out["wx_flow_kt"].iloc[0], 6) == 10          # the 12:52 report: wind from 270 at 10 kt
-
-
-def test_day_folds_and_the_production_rule():
-    days = [f"2025-01-{i:02d}" for i in range(1, 28)]
-    folds = w.make_day_folds(days)
-    assert len(folds) == 5 and sorted(d for f in folds for d in f) == days
-    assert w.prod_verdict([0.04] * 19 + [-0.01] * 8)[0]
-    assert not w.prod_verdict([0.04] * 18 + [-0.01] * 9)[0]            # 18 wins
-    assert not w.prod_verdict([0.015] * 27)[0]                          # gain below 2 %
-    assert not w.prod_verdict([0.05] * 26 + [-0.12])[0]                 # one day -12 %
