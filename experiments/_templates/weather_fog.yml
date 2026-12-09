@@ -1,0 +1,58 @@
+# Arc 2 template (docs/AGENT_ML_PLAN.md rule 2): data, folds, seeds, params_from and the rule are
+# copied from weather_exp2_fog.yml and frozen. The agent may only fill the candidate arm's `add:` list.
+name: template_weather_fog
+description: "Template: 18 base features (B) against B + the candidate columns (C). 20 fog days, each held out with a clear day of the same month."
+data:
+  schema: skywatch.wxtest            # adsb.lol days, built by wxtest_silver.py + build_gold.py
+  source: adsblol
+  weather_table: skywatch.wxtest.silver_metar
+folds:
+  kind: pairs
+  k: 5
+  pairs:
+      2024-01-12: 2024-01-18
+      2024-01-24: 2024-01-30
+      2024-01-25: 2025-01-14
+      2024-02-12: 2024-02-22
+      2024-03-09: 2024-03-14
+      2024-03-26: 2025-03-03
+      2024-03-27: 2026-03-13
+      2024-09-13: 2024-09-22
+      2024-11-03: 2025-11-17
+      2024-12-27: 2024-12-12
+      2024-12-28: 2025-12-23
+      2025-01-27: 2025-01-17
+      2025-02-11: 2025-02-24
+      2025-02-15: 2025-02-26
+      2025-04-06: 2026-04-13
+      2025-04-07: 2026-04-15
+      2026-01-06: 2025-01-28
+      2026-09-12: 2025-09-06
+      2026-11-04: 2025-11-29
+      2026-11-26: 2026-11-19
+arms:
+  B: {}
+  C:
+    add: []                 # the agent fills this list; nothing else
+seeds: [1, 2, 3]
+params_from: skywatch.ml.eta_touchdown@champion
+baseline: B
+results_table: skywatch.ml.agent_ml_template
+rule:
+  arm: C
+  clauses:
+    - {group: fog, min_wins: 15, min_mean_gain: 0.02}
+    - {group: clear, min_mean_gain: -0.01}
+
+agent:                      # read by lib/agent_ml/policy.py, ignored by lib/experiments/spec.py
+  candidate_arm: C
+  max_new_columns: 6
+  gain_bar_step: 0          # rule 6 correction: 0 = off. Step 3b (2026-12-09): it changed the false-pass chance by less than the noise
+  max_proposals: 7           # proposals that may ever pass the policy on this template (step 3b: P(>=1 false pass) <= 10 %)
+  prior_arms:               # column sets already tested on this template (rule 7): never proposed again
+    - [wx_headwind_kt, wx_crosswind_kt, wx_vis_sm, wx_ceiling_ft]
+    - [wx_headwind_kt, wx_crosswind_kt]
+    - [wx_vis_sm, wx_ceiling_ft]
+    - [wx_flow_kt]
+    - [era_day]
+    - [doy_sin, doy_cos]

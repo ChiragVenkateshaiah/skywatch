@@ -20,6 +20,12 @@ README's "Origins" section cover it. This changelog starts the discipline at 1.0
   leave-days-out comparison (`src/train_wx_folds.py`, `src/train_prod_check.py`), `src/lib/weather.py`.
   Result: visibility and ceiling help on adsb.lol days (+11 %) and little on the production source
   (+2.1 %, below the pre-set bar); no model changed.
+- Arc 2 groundwork (`docs/AGENT_ML_PLAN.md`, steps 1–4 + 3b, no compute): `src/lib/agent_ml` (policy, append-only
+  hash-chained ledger, session, fakes, chance check), frozen templates `experiments/_templates/`,
+  `scripts/agent_ml.py --dry-run`, `scripts/agent_ml_chance.py`, 28 adversarial cases. No live LLM yet.
+- Experiment specs: `folds.kind: holdout` (a fixed test set) and per-arm `train_days` (learning curves);
+  refuses a pool that contains a held-out day.
+- `docs/DATA_SCALEUP_PLAN.md`: load the 2023-01 … 2024-05 monthly days, with usability rules written first.
 
 ### Fixed
 - App: the chat question vanished after Enter on a freshly started App (and the `/chat` link showed

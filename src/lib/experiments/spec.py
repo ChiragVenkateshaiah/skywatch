@@ -36,6 +36,7 @@ class Experiment:
     params_from: str                             # the model whose hyper-parameters every arm uses
     results_table: str
     min_rows_per_day: int = 3000                 # a listed day with fewer training rows stops the run
+    arm_train_days: dict[str, list[str]] = field(default_factory=dict)   # arm -> its training pool (default: every non-held-out day)
     clauses: list[Clause] = field(default_factory=list)
     rule_arm: str | None = None
     report_only: bool = False
@@ -72,8 +73,15 @@ def load(path: str | Path) -> Experiment:
         bad = [c for c in cols if c not in known]
         if bad:
             raise ValueError(f"arm {name}: unknown columns {bad}")
+    arm_train_days = {name: sorted(_day(d) for d in a["train_days"]) for name, a in raw["arms"].items()
+                      if a.get("train_days")}
     f = raw["folds"]
-    if f["kind"] == "pairs":
+    if f["kind"] == "holdout":
+        test, train = sorted(_day(d) for d in f["test"]), sorted(_day(d) for d in f["train"])
+        if set(test) & set(train):
+            raise ValueError(f"days in both the test and the train list: {sorted(set(test) & set(train))}")
+        days, folds, groups = sorted(test + train), [test], {}
+    elif f["kind"] == "pairs":
         pairs = {_day(k): _day(v) for k, v in f["pairs"].items()}
         days, folds = sorted([*pairs, *pairs.values()]), pair_folds(pairs, f["k"])
         groups = {"fog": sorted(pairs), "clear": sorted(pairs.values())} if f.get("names") is None else {
@@ -83,6 +91,13 @@ def load(path: str | Path) -> Experiment:
         folds, groups = day_folds(days, f["k"]), {}
     else:
         raise ValueError(f"unknown folds kind {f['kind']!r}")
+    for name, pool in arm_train_days.items():
+        leaked = sorted(set(pool) & {d for fold in folds for d in fold})
+        if leaked:
+            raise ValueError(f"arm {name}: train_days contain held-out days {leaked}")
+        unknown_days = sorted(set(pool) - set(days))
+        if unknown_days:
+            raise ValueError(f"arm {name}: train_days not in the experiment's days {unknown_days}")
     rule = raw.get("rule") or {}
     clauses = [Clause(**c) for c in rule.get("clauses", [])]
     rule_arm = rule.get("arm")
@@ -98,4 +113,5 @@ def load(path: str | Path) -> Experiment:
         source=raw["data"]["source"], weather_table=raw["data"].get("weather_table"),
         days=days, groups=groups, folds=folds, arms=arms, baseline=baseline, seeds=list(raw["seeds"]),
         min_rows_per_day=int(raw["data"].get("min_rows_per_day", 3000)), params_from=raw["params_from"], results_table=raw["results_table"], clauses=clauses,
-        rule_arm=rule_arm, report_only=bool(rule.get("report_only")), spec_hash=spec_hash(path))
+        rule_arm=rule_arm, report_only=bool(rule.get("report_only")), arm_train_days=arm_train_days,
+        spec_hash=spec_hash(path))

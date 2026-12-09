@@ -95,3 +95,49 @@ def test_a_bad_spec_is_refused(tmp_path):
     p.write_text((SPECS / "weather_exp4_prod_sky.yml").read_text().replace("arm: S\n", "arm: Z\n"))
     with pytest.raises(ValueError):
         spec.load(p)
+
+
+# ---- learning-curve experiments: a fixed test set and a smaller training pool per arm
+def _holdout_spec(tmp_path, arm_a_days, test=("2025-01-01", "2025-02-01")):
+    import yaml
+    doc = {"name": "lc", "data": {"schema": "skywatch.stream", "source": "adsbx"},
+           "folds": {"kind": "holdout", "test": list(test),
+                     "train": ["2024-06-01", "2024-07-01", "2024-08-01", "2024-09-01"]},
+           "arms": {"A": {"train_days": arm_a_days}, "D": {}}, "seeds": [1], "baseline": "A",
+           "params_from": "skywatch.ml.eta_touchdown@champion", "results_table": "skywatch.ml.lc",
+           "rule": {"arm": "D", "clauses": [{"group": "all", "min_wins": 2, "min_mean_gain": 0.02}]}}
+    p = tmp_path / "lc.yml"
+    p.write_text(yaml.safe_dump(doc))
+    return spec.load(p)
+
+
+def test_holdout_folds_one_fold_with_the_test_days_and_an_arm_pool(tmp_path):
+    e = _holdout_spec(tmp_path, ["2024-06-01", "2024-07-01"])
+    assert e.folds == [["2025-01-01", "2025-02-01"]] and len(e.days) == 6
+    assert e.arm_train_days == {"A": ["2024-06-01", "2024-07-01"]} and e.fits() == [(0, "A", 1), (0, "D", 1)]
+
+
+def test_an_arm_pool_that_contains_a_test_day_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="held-out"):
+        _holdout_spec(tmp_path, ["2024-06-01", "2025-01-01"])
+
+
+def test_an_arm_pool_with_a_day_outside_the_experiment_is_refused(tmp_path):
+    with pytest.raises(ValueError, match="not in the experiment"):
+        _holdout_spec(tmp_path, ["2019-01-01"])
+
+
+def test_a_day_in_both_test_and_train_lists_is_refused(tmp_path):
+    import yaml
+    p = tmp_path / "x.yml"
+    p.write_text(yaml.safe_dump({"name": "x", "data": {"schema": "s.t", "source": "a"},
+                                 "folds": {"kind": "holdout", "test": ["2025-01-01"], "train": ["2025-01-01"]},
+                                 "arms": {"B": {}}, "seeds": [1], "params_from": "m@c", "results_table": "a.b.c",
+                                 "rule": {"report_only": True}}))
+    with pytest.raises(ValueError, match="both"):
+        spec.load(p)
+
+
+def test_existing_specs_load_with_no_arm_pools():
+    for f in SPECS.glob("*.yml"):
+        assert spec.load(f).arm_train_days == {}
