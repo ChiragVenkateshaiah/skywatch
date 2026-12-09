@@ -252,3 +252,23 @@ no gap: every START follows an END, and anything done between them is recorded i
      deployment state, own careful step); re-run exp 3 on the runner only if a reproduction is wanted.
   5. Before any App demo: refresh data (`scripts/demo_ready.py`), start the App, confirm the freshness
      pill; stop App and warehouse afterwards.
+
+<!-- checkpoint type=START ts=2026-12-09T07:18Z -->
+## 2026-12-09 · START · 07:18 UTC
+
+- **Previous checkpoint:** 2026-12-09 END 07:16 UTC ✓ (chain intact, no gap)
+- **Between days:** nothing (only the END log commit itself, 07:17 UTC)
+- **State:** branch `feat/experiment-runner` (+3 vs main), in sync with origin, clean; open PRs: #71
+  (CI `test` pass, `validate` pass); CLI auth OK; warehouse RUNNING; App STOPPED (UNAVAILABLE);
+  last refresh not checked (13 schedules paused per last END).
+- **Blockers carried over:** challenger `skywatch.ml.eta_touchdown_wx` v1/v2 must not be promoted;
+  production data has nothing live after 2026-11-30 (poller paused); Free Edition quota not
+  visible through the API.
+- **Plan for today:**
+  1. Merge #71: `! gh pr merge 71 --merge` (CI green).
+  2. Clean up (user to confirm): `DROP SCHEMA skywatch.wxtest CASCADE`; delete `~/data/adsblol_hist`
+     and `~/data/skywatch_adsblol`; optionally unused `skywatch.ml.weather_*` tables.
+  3. Plan Arc 2 (AGENT-ML): write `docs/AGENT_ML_PLAN.md` first, rules before code.
+  4. Other open items: doc-05 prompt rule (optional); re-record clips after `scripts/demo_ready.py`
+     (12:00–23:00 UTC); "Lite" bundle rename; exp 3 re-run only if wanted.
+  5. Before any App demo: refresh data, start App, check freshness pill; stop App and warehouse after.
