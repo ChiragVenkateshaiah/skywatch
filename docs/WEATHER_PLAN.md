@@ -417,15 +417,15 @@ B = 18 features, C = B + headwind, crosswind, visibility, ceiling. Same champion
 
 | | Fog days (20) | Clear days (20) |
 |---|---|---|
-| C better than B | 18 | 17 |
+| C better than B | 18 | 18 |
 | Median gain | +12.3 % | +9.7 % |
 | Range | -4.1 % to +27.7 % | -3.6 % to +37.3 % |
 
 Fog days where C lost: 2024-02-12 (-4.1 %, a partial day), 2026-09-12 (-1.8 %); 2025-04-06 was flat
-(+0.5 %). On the rows reported in IFR, C beat B on 14 of 18 fog days with enough rows.
+(+0.5 %). On the rows reported in IFR (every fog day has some), C beat B on 16 of 20 days.
 
 **What the result does and does not say.**
-1. Weather helps Model 1 on this data, on many held-out days of both kinds (35 of 40 better).
+1. Weather helps Model 1 on this data, on many held-out days of both kinds (36 of 40 better).
    Experiment 1 (one windy day +15 %, one fog day -17.5 %) was noise-dominated; this one is not
    (40 days, seed noise 0.8 %).
 2. **The gain is not specific to fog:** clear days gained as much as fog days (+13.4 % mean). So the
