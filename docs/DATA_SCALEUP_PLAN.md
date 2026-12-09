@@ -35,7 +35,7 @@ the credit line "ADS-B Exchange" stays in the README.
 2. **60 s cadence, 100 nm radius** (as before). Sparse 180 s days give about 60 % confirmed touchdowns
    and measurably hurt Model 1 (`train_eta.py` comments).
 3. **A day is usable** only if its gold training rows are **≥ 16,500** (80 % of the lowest 60 s month
-   so far, 20,606) **and** at least **95 %** of its touchdowns are `confirmed`. A month that fails is
+   so far, 20,434 on 2025-01-01) **and** at least **95 %** of its touchdowns are `confirmed`. A month that fails is
    recorded as thin and left out; it is not "rescued" with another cadence.
 4. **Size rule.** Raw global snapshots are deleted after the filtered files are written. The filtered
    `backfill/` folder stays local (about 117 MB per day) as the rebuild source. The landing Volume and
@@ -101,3 +101,18 @@ Facts in §2 checked. Step 0 waits for the user's go (9 GB download).
 `scripts/backfill_local.py --dates 2023-06-01 --interval 60 --radius-nm 100 --out ~/data/skywatch_backfill23`
 runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict on this day. Built:
 `folds.kind: holdout` and arm `train_days` for step 5.
+
+### 2026-12-09 — Rule 3 is now code (`src/lib/dq.py`, `scripts/day_quality.py`, `tests/test_dq.py`)
+- `usable_day()` is a pure function; the 16,500-row and 95 % thresholds are constants. Integer comparison, so
+  exactly 95 % is usable and 94.9 % is not; a day with 16,499 rows is thin; impossible counts raise.
+- Run on the 27 production monthly days (read-only, one SQL statement): **21 usable, 6 thin**. The split is
+  wide: usable days have 20,434-27,557 rows and 98.6-99.8 % confirmed; thin days have 3,510-4,662 rows and
+  53.9-61.7 % confirmed. The thresholds sit in an empty gap, not on an edge.
+- The 6 thin days are the 180 s-cadence days (2025-09-01, 2025-11-01, 2026-01-01, 2026-03-01, 2026-05-01,
+  2026-06-01). **Experiment 4 included them** in its 27 days, and so would the step 5 arm "A = today's pool".
+  Open for the user: define arm A and the training pool as the 21 usable days (my suggestion, so "more days"
+  means more *good* days), or keep all 27 for continuity with experiment 4.
+- The lower bound in rule 3 was first written from a month total (20,606); the lowest single day is 20,434.
+  80 % of it is 16,347, so 16,500 is a little stricter; the rule is kept as written.
+- Not wired into `build_gold` yet (it is a Spark notebook; wiring needs a live run). Today it is a script
+  you run after each gold build: `.venv/bin/python scripts/day_quality.py`.
