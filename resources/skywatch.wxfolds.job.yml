@@ -56,3 +56,23 @@ resources:
         pause_status: ${var.wx_folds_schedule}
       queue:
         enabled: true
+
+    # experiment 4: do the sky features help on the production source? (docs/WEATHER_PLAN.md)
+    # Checkpointed per fit, no schedule:  databricks bundle run skywatch_weather_prodcheck -t dev
+    skywatch_weather_prodcheck:
+      name: skywatch-weather-prodcheck
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        project: skywatch
+        component: ml
+      tasks:
+        - task_key: prodcheck
+          notebook_task:
+            notebook_path: ../src/train_prod_check.py
+            base_parameters:
+              schema: ${var.catalog}.${var.stream_schema}
+              champion_model: ${var.catalog}.ml.eta_touchdown
+              results_table: ${var.catalog}.ml.weather_prod_folds
+      queue:
+        enabled: true

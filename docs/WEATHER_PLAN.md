@@ -478,3 +478,21 @@ the live feed only needs those two METAR fields.
 
 **Still open:** (1) all of this is on adsb.lol days; the production source (ADS-B Exchange) and the
 champion were not part of it; (2) fixed hyper-parameters; (3) thin 2024 coverage.
+
+
+### 2026-12-09 — Experiment 4: does the sky effect hold on the production data? (rule written first)
+
+**Data:** `skywatch.stream` (ADS-B Exchange, the champion's source), the 27 monthly days that have
+METAR in `skywatch.stream.silver_metar` (2024-06-01 ... 2026-12-01; the 2025-09 to 2026-06 days are
+sparse, ~4,000 rows each). **Arms:** B = the 18 features; S = B + visibility + ceiling (the arm the
+ablation found). **Design:** leave-days-out, 5 folds (the sorted days dealt out in turn), the
+champion's hyper-parameters, 3 seeds: 30 fits, checkpointed per fit; results in
+`skywatch.ml.weather_prod_folds`. The champion is not scored (it saw most of these days).
+
+**Pass rule — "the sky features help on the production source" only if all three hold:**
+1. S beats B on **at least 19 of the 27 days** (chance alone: about 2.6 %);
+2. the **mean gain is at least 2 %**;
+3. **no day is worse than -10 %** (a sign of a fragile model).
+
+Fewer than 19 wins or a gain below 2 % → "not confirmed on production data": the live path is not
+built, and the result stays an offline finding on adsb.lol days.
