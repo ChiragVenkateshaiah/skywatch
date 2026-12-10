@@ -1,0 +1,103 @@
+# SkyWatch — Data scale-up (before Arc 2)
+
+Started 2026-12-09 (user decision: more data first, the experiment agent after; `docs/AGENT_ML_PLAN.md`).
+Roadmap items: **DATA-3** (more history), then **M2-FT** and a larger-data **M1** test. This file is the
+executable plan; the progress log is at the bottom. Rules are written before any download or fit.
+
+## 1. Why
+
+Both learned models train on a small pool: Model 1 on about 24 clear-weather days at the time of
+its last full retrain, Model 2 on independent days where a plain climatology still wins
+(`docs/MODEL_CARDS.md`). Arc 1 also showed that a result can change with the data source (exp 2 on
+adsb.lol +11.7 %, exp 4 on ADS-B Exchange +2.1 %). More days from the **same source** is the clean
+way to ask "is data the limit?".
+
+This is a non-commercial demo project. The ADS-B Exchange archive licence (CC-BY-NC) allows that;
+the credit line "ADS-B Exchange" stays in the README.
+
+## 2. Checked on 2026-12-09 (before writing this plan)
+
+| Question | Answer | Source |
+|---|---|---|
+| What does gold hold? | 27 monthly days, 2024-06-01 … 2026-12-01, all from `readsb-hist`; nothing before 2024-05 | `SELECT … FROM skywatch.stream.gold_arrival_tracks` |
+| Why nothing earlier? | The first backfill used `--months 15` (newest first); older months were never requested. No note says they were rejected | README, `scripts/backfill_local.py` |
+| Does the archive have them? | HTTP 200 for the first file of 2023-01-01, 2023-06-01, 2024-03-01 (3 of 17 probed) | `curl -I` |
+| Cost per day at 60 s cadence | about 9 GB downloaded, about 40 min, about 117 MB landed (3 days: 28 GB, 2 h, 350 MB) | `docs/ML_ROADMAP.md` §5.2 |
+| Size per day after the build | silver positions about 7.7 MB, gold training frame about 1.3 MB (40 `wxtest` days: 308 MB and 53 MB) | `DESCRIBE DETAIL` |
+| Disk | 934 GB free locally | `df` |
+| Months not yet in gold | 2023-01 … 2024-05 = **17 days** | count |
+| Density of those months | **unknown** — step 0 measures it | — |
+
+## 3. Rules (written before any download)
+
+1. **One source per experiment.** New days are ADS-B Exchange `readsb-hist` days only. adsb.lol days stay
+   in `skywatch.wxtest` and are never mixed into Model 1 training here.
+2. **60 s cadence, 100 nm radius** (as before). Sparse 180 s days give about 60 % confirmed touchdowns
+   and measurably hurt Model 1 (`train_eta.py` comments).
+3. **A day is usable** only if its gold training rows are **≥ 16,500** (80 % of the lowest 60 s month
+   so far, 20,606) **and** at least **95 %** of its touchdowns are `confirmed`. A month that fails is
+   recorded as thin and left out; it is not "rescued" with another cadence.
+4. **Size rule.** Raw global snapshots are deleted after the filtered files are written. The filtered
+   `backfill/` folder stays local (about 117 MB per day) as the rebuild source. The landing Volume and
+   tables must stay inside the "few GB" demo budget; the plan measures it after the load (§4 step 4)
+   and reports the number.
+5. **The loaded history never changes the demo refresh.** The refresh keeps history and resets only
+   the live picture (`docs/CAPABILITIES_ROADMAP.md` §1).
+6. **No promotion in this plan.** Any model change goes through `promote_eta.py` / `promote_demand.py`
+   and the gate, by a human, as before.
+7. **Quota first.** One phase per session, each resumable; check the warehouse state before step 3;
+   stop and write down the state when the quota ends.
+
+## 4. Steps
+
+| # | Step | Done when |
+|---|---|---|
+| 0 | **Density test, one day:** `python scripts/backfill_local.py --dates 2023-06-01 --interval 60 --radius-nm 100 --out ~/data/skywatch_backfill23` (about 9 GB, about 40 min, off-platform) → upload → silver → gold for that day only | rule 3 is evaluated for 2023-06-01 and written below. **Needs the user's go: it downloads 9 GB.** |
+| 1 | If step 0 passes: the other 16 days, one command, resumable, in the background, a log file | 17 filtered day folders; raw deleted; the log has no unfinished day |
+| 2 | Upload to the landing Volume (`databricks fs cp -r`) | `uploaded` list = the day list |
+| 3 | Bronze incremental, then **Silver-only full refresh** (the 15-min watermark drops older days, the same lesson as the 2026-12 load), then gold | gold has the new days; per-day rows listed; thin days named |
+| 4 | Measure sizes of landing, bronze, silver, gold; compare with the budget (rule 4) | one table of GB per layer in the log |
+| 5 | **M1 learning curve** (runner change built 2026-12-09: `folds.kind: holdout` with a fixed `test:` list, and per-arm `train_days`; the spec is committed before the run): same 18 features, same held-out days, training pool of 27 days against all days | rule below |
+| 6 | **M2:** smoke test that a Chronos-Bolt fine-tune can run at all on Free Edition serverless (small fit, record time); then the bake-off on the larger series | gate decides; HOLD is a result |
+| 7 | Update the roadmap order and `docs/AGENT_ML_PLAN.md` (Arc 2 steps 5–7 start) | recorded |
+
+### Rule for step 5 (written now)
+
+Held-out days: a fixed set of 8 monthly days that are in **no** training pool (chosen by a fixed seed,
+listed in the spec before the run). Arms: **A** = 27 training days (today's pool), **D** = all usable days.
+Same 18 features, same hyper-parameters (`params_from` the champion), 3 seeds.
+
+- **Data is a limit** if arm D beats A on mean MAE by ≥ 2 % **and** wins on ≥ 6 of the 8 days.
+- Otherwise **data is not the limit** for Model 1 on this source, and the next model work should be
+  features or uncertainty, not more days. That is a complete, documented result.
+
+(The numbers 2 % and 6 of 8 mirror the existing gate (`min_improvement_pct`) and the Arc 1 rules; they
+are decisions, not measurements. `scripts/agent_ml_chance.py`-style shuffling can be run on the result.)
+
+## 5. Out of scope
+
+- adsb.lol days in Model 1 training (source mismatch, rule 1).
+- Other airports, other days of the month from a paid source.
+- Live weather path, M3-LBL labels, a hosted model.
+
+## 6. Risks
+
+| Risk | Handling |
+|---|---|
+| Older months are thinner (less crowd-sourced coverage in 2023) | step 0 tests one month first; rule 3 drops thin days |
+| 9 GB per day downloads break (network, rate limits) | the script is resumable and skips finished timestamps; a polite `User-Agent`; a log |
+| Disk or time runs out | 934 GB free; about 11 h in total, background and resumable |
+| The 15-min watermark hides old days in a normal refresh | the Silver-only full refresh from the previous load |
+| Free Edition quota ends mid-load | one phase per session; every phase is resumable |
+| More days of the same clear-weather type teach nothing new | that is what step 5 measures; "not the limit" is an accepted result |
+| Source or licence terms change | credit line kept; non-commercial use only |
+
+## 7. Progress log
+
+### 2026-12-09 — Plan written; nothing downloaded
+Facts in §2 checked. Step 0 waits for the user's go (9 GB download).
+
+### 2026-12-09 — Step 0 started (user approved the downloads, "every day until we have ample data")
+`scripts/backfill_local.py --dates 2023-06-01 --interval 60 --radius-nm 100 --out ~/data/skywatch_backfill23`
+runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict on this day. Built:
+`folds.kind: holdout` and arm `train_days` for step 5.

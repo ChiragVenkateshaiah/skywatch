@@ -1,0 +1,59 @@
+# Arc 2 template (docs/AGENT_ML_PLAN.md rule 2): copied from weather_exp4_prod_sky.yml and frozen.
+# The agent may only fill the candidate arm's `add:` list.
+name: template_weather_prod
+description: "Template: 18 base features (B) against B + the candidate columns (S). The 27 monthly days of the production source, leave-days-out."
+data:
+  schema: skywatch.stream            # ADS-B Exchange, the champion's source
+  source: adsbx
+  weather_table: skywatch.stream.silver_metar
+folds:
+  kind: days
+  k: 5
+  days:
+    - 2024-06-01
+    - 2024-07-01
+    - 2024-08-01
+    - 2024-09-01
+    - 2024-10-01
+    - 2024-11-01
+    - 2024-12-01
+    - 2025-01-01
+    - 2025-02-01
+    - 2025-03-01
+    - 2025-04-01
+    - 2025-05-01
+    - 2025-06-01
+    - 2025-07-01
+    - 2025-08-01
+    - 2025-09-01
+    - 2025-11-01
+    - 2026-01-01
+    - 2026-03-01
+    - 2026-05-01
+    - 2026-06-01
+    - 2026-07-01
+    - 2026-08-01
+    - 2026-09-01
+    - 2026-10-01
+    - 2026-11-01
+    - 2026-12-01
+arms:
+  B: {}
+  S:
+    add: []                 # the agent fills this list; nothing else
+seeds: [1, 2, 3]
+params_from: skywatch.ml.eta_touchdown@champion
+baseline: B
+results_table: skywatch.ml.agent_ml_template
+rule:
+  arm: S
+  clauses:
+    - {group: all, min_wins: 19, min_mean_gain: 0.02, worst_floor: -0.10}
+
+agent:                      # read by lib/agent_ml/policy.py, ignored by lib/experiments/spec.py
+  candidate_arm: S
+  max_new_columns: 6
+  gain_bar_step: 0          # rule 6 correction: 0 = off. Step 3b (2026-12-09): it changed the false-pass chance by less than the noise
+  max_proposals: 8           # proposals that may ever pass the policy on this template (step 3b: P(>=1 false pass) <= 10 %)
+  prior_arms:               # column sets already tested on this template (rule 7): never proposed again
+    - [wx_vis_sm, wx_ceiling_ft]

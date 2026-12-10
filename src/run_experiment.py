@@ -86,6 +86,8 @@ print(f"checkpoint: {len(done)}/{len(exp.fits())} fits done | this run: folds {r
 for k, arm, seed in [t for t in todo if t[0] in run_folds]:
     held, cols = exp.folds[k], feats[arm]
     train = pdf[~pdf.obs_date.isin(held)]
+    if exp.arm_train_days.get(arm):          # a smaller training pool for this arm (learning-curve experiments)
+        train = train[train.obs_date.isin(exp.arm_train_days[arm])]
     model = lgb.LGBMRegressor(**{**params, "random_state": seed, "n_jobs": -1, "verbose": -1})
     model.fit(train[cols], train[TARGET], categorical_feature=[cols.index(c) for c in ETA_CAT])
     rows = []
