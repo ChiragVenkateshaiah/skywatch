@@ -129,3 +129,15 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
   (2025-10, 2025-12, 2026-02, 2026-04; the reason is not checked). Order: finish the 16 days, upload, load,
   run the step 5 learning curve (A = 27 existing days, D = all usable days). Only if data is a limit
   (D beats A by >= 2 % and wins >= 6 of 8) check the 4 missing months or another source.
+- **Steps 1-4 result (2026-12-10).** 16 days downloaded (23,040 files, 389.8 min, 0 missing, 0 errors; 1.65 GB
+  local for 17 days), uploaded (about 41 min), verified 1,440 files per day in the Volume (17 days, 0 short),
+  then Bronze incremental, Silver-only full refresh, gold: all succeeded (about 4 min of pipeline/job time).
+  `day_quality.py`: **44 days, 38 usable, 6 thin.** All 16 new days are usable: 18,699 to 27,759 rows
+  (lowest 2023-01-01), 98.9 % to 99.7 % confirmed.
+  Table sizes (DESCRIBE DETAIL): bronze 332.9 MB, silver 499.0 MB, gold 51.0 MB, about 0.88 GB in total.
+  The landing Volume was not measured (a recursive listing is slow); it is the largest layer and is
+  estimated at a few GB, to be measured with a SQL `LIST` or a one-off script.
+- **Design problem found before step 5.** If the 8 held-out days must be outside arm A's 27 existing days,
+  they come from the 17 new 2023-24 days. Then (a) arm D is only 27 + 9 = 36 days (1.33x, not 1.6x), and
+  (b) D contains 2023-24 days and the test days are 2023-24 days, so D could win because of era match,
+  not because of more data. The spec must fix this before it is committed.
