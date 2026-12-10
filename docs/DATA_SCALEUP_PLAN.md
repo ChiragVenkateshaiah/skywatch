@@ -116,3 +116,6 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
   80 % of it is 16,347, so 16,500 is a little stricter; the rule is kept as written.
 - Not wired into `build_gold` yet (it is a Spark notebook; wiring needs a live run). Today it is a script
   you run after each gold build: `.venv/bin/python scripts/day_quality.py`.
+- **Decision (user, 2026-12-10): arm A and the base pool = all 27 existing days**, for continuity with
+  experiment 4. The 6 thin days stay in arm A. The new days added to the pool must still pass rule 3, so
+  arm D adds only usable days. Report A's result with and without the 6 thin days if the gap is close.
