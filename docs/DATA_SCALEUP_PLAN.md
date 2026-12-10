@@ -124,3 +124,8 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
   Download 1,440 files, 108 MB, 35.1 min, 0 missing. Upload verified 1,440 in the Volume (60 per hour).
   Load: Bronze incremental (about 1 min), Silver-only full refresh (about 30 s), gold job (about 2 min).
   `day_quality.py` now reports 28 days: 22 usable, 6 thin.
+- **Decision (user, 2026-12-10): no further downloads after the 16-day batch.** The archive has only the 1st of
+  each month, so 2023-01 .. 2026-12 is then complete except 4 months with no folder in the Volume
+  (2025-10, 2025-12, 2026-02, 2026-04; the reason is not checked). Order: finish the 16 days, upload, load,
+  run the step 5 learning curve (A = 27 existing days, D = all usable days). Only if data is a limit
+  (D beats A by >= 2 % and wins >= 6 of 8) check the 4 missing months or another source.
