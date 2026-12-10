@@ -119,3 +119,8 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
 - **Decision (user, 2026-12-10): arm A and the base pool = all 27 existing days**, for continuity with
   experiment 4. The 6 thin days stay in arm A. The new days added to the pool must still pass rule 3, so
   arm D adds only usable days. Report A's result with and without the 6 thin days if the gap is close.
+- **Step 0 result (2026-12-10): rule 3 PASSED for 2023-06-01.** 24,688 training rows (min 16,500) and 99.5 %
+  confirmed touchdowns (min 95 %). So the ADS-B Exchange 2023 archive is as dense as the 2024-2026 days.
+  Download 1,440 files, 108 MB, 35.1 min, 0 missing. Upload verified 1,440 in the Volume (60 per hour).
+  Load: Bronze incremental (about 1 min), Silver-only full refresh (about 30 s), gold job (about 2 min).
+  `day_quality.py` now reports 28 days: 22 usable, 6 thin.
