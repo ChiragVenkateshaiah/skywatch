@@ -35,7 +35,7 @@ the credit line "ADS-B Exchange" stays in the README.
 2. **60 s cadence, 100 nm radius** (as before). Sparse 180 s days give about 60 % confirmed touchdowns
    and measurably hurt Model 1 (`train_eta.py` comments).
 3. **A day is usable** only if its gold training rows are **≥ 16,500** (80 % of the lowest 60 s month
-   so far, 20,606) **and** at least **95 %** of its touchdowns are `confirmed`. A month that fails is
+   so far, 20,434 on 2025-01-01) **and** at least **95 %** of its touchdowns are `confirmed`. A month that fails is
    recorded as thin and left out; it is not "rescued" with another cadence.
 4. **Size rule.** Raw global snapshots are deleted after the filtered files are written. The filtered
    `backfill/` folder stays local (about 117 MB per day) as the rebuild source. The landing Volume and
@@ -101,3 +101,43 @@ Facts in §2 checked. Step 0 waits for the user's go (9 GB download).
 `scripts/backfill_local.py --dates 2023-06-01 --interval 60 --radius-nm 100 --out ~/data/skywatch_backfill23`
 runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict on this day. Built:
 `folds.kind: holdout` and arm `train_days` for step 5.
+
+### 2026-12-09 — Rule 3 is now code (`src/lib/dq.py`, `scripts/day_quality.py`, `tests/test_dq.py`)
+- `usable_day()` is a pure function; the 16,500-row and 95 % thresholds are constants. Integer comparison, so
+  exactly 95 % is usable and 94.9 % is not; a day with 16,499 rows is thin; impossible counts raise.
+- Run on the 27 production monthly days (read-only, one SQL statement): **21 usable, 6 thin**. The split is
+  wide: usable days have 20,434-27,557 rows and 98.6-99.8 % confirmed; thin days have 3,510-4,662 rows and
+  53.9-61.7 % confirmed. The thresholds sit in an empty gap, not on an edge.
+- The 6 thin days are the 180 s-cadence days (2025-09-01, 2025-11-01, 2026-01-01, 2026-03-01, 2026-05-01,
+  2026-06-01). **Experiment 4 included them** in its 27 days, and so would the step 5 arm "A = today's pool".
+  Open for the user: define arm A and the training pool as the 21 usable days (my suggestion, so "more days"
+  means more *good* days), or keep all 27 for continuity with experiment 4.
+- The lower bound in rule 3 was first written from a month total (20,606); the lowest single day is 20,434.
+  80 % of it is 16,347, so 16,500 is a little stricter; the rule is kept as written.
+- Not wired into `build_gold` yet (it is a Spark notebook; wiring needs a live run). Today it is a script
+  you run after each gold build: `.venv/bin/python scripts/day_quality.py`.
+- **Decision (user, 2026-12-10): arm A and the base pool = all 27 existing days**, for continuity with
+  experiment 4. The 6 thin days stay in arm A. The new days added to the pool must still pass rule 3, so
+  arm D adds only usable days. Report A's result with and without the 6 thin days if the gap is close.
+- **Step 0 result (2026-12-10): rule 3 PASSED for 2023-06-01.** 24,688 training rows (min 16,500) and 99.5 %
+  confirmed touchdowns (min 95 %). So the ADS-B Exchange 2023 archive is as dense as the 2024-2026 days.
+  Download 1,440 files, 108 MB, 35.1 min, 0 missing. Upload verified 1,440 in the Volume (60 per hour).
+  Load: Bronze incremental (about 1 min), Silver-only full refresh (about 30 s), gold job (about 2 min).
+  `day_quality.py` now reports 28 days: 22 usable, 6 thin.
+- **Decision (user, 2026-12-10): no further downloads after the 16-day batch.** The archive has only the 1st of
+  each month, so 2023-01 .. 2026-12 is then complete except 4 months with no folder in the Volume
+  (2025-10, 2025-12, 2026-02, 2026-04; the reason is not checked). Order: finish the 16 days, upload, load,
+  run the step 5 learning curve (A = 27 existing days, D = all usable days). Only if data is a limit
+  (D beats A by >= 2 % and wins >= 6 of 8) check the 4 missing months or another source.
+- **Steps 1-4 result (2026-12-10).** 16 days downloaded (23,040 files, 389.8 min, 0 missing, 0 errors; 1.65 GB
+  local for 17 days), uploaded (about 41 min), verified 1,440 files per day in the Volume (17 days, 0 short),
+  then Bronze incremental, Silver-only full refresh, gold: all succeeded (about 4 min of pipeline/job time).
+  `day_quality.py`: **44 days, 38 usable, 6 thin.** All 16 new days are usable: 18,699 to 27,759 rows
+  (lowest 2023-01-01), 98.9 % to 99.7 % confirmed.
+  Table sizes (DESCRIBE DETAIL): bronze 332.9 MB, silver 499.0 MB, gold 51.0 MB, about 0.88 GB in total.
+  The landing Volume was not measured (a recursive listing is slow); it is the largest layer and is
+  estimated at a few GB, to be measured with a SQL `LIST` or a one-off script.
+- **Design problem found before step 5.** If the 8 held-out days must be outside arm A's 27 existing days,
+  they come from the 17 new 2023-24 days. Then (a) arm D is only 27 + 9 = 36 days (1.33x, not 1.6x), and
+  (b) D contains 2023-24 days and the test days are 2023-24 days, so D could win because of era match,
+  not because of more data. The spec must fix this before it is committed.
