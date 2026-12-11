@@ -1,7 +1,8 @@
 # M1 uncertainty ranges — design and pass rule (written 2026-12-11, before any code or fit)
 
-Status: **design for review.** Nothing is built or run. The numbers marked *decision* are choices, not
-measurements; change them now, not after the first result.
+Status: **design accepted by the user on 2026-12-11** (80 % coverage, cross-fitting, 4 bands, thresholds as
+written, fallback N, same 8 test days). Nothing is built or run yet. The numbers marked *decision* are choices,
+not measurements; they are frozen now.
 
 ## 1. Goal
 Model 1 gives one number: minutes to touchdown. A controller needs a range ("12 to 19 min") that is right
@@ -10,16 +11,19 @@ about 80 % of the time. The range must be honest first (coverage) and narrow sec
 ## 2. Data and split (same days as the learning curve, so the results compare)
 - Source `skywatch.stream`, the 38 usable days only (rule 3). The 6 thin days are in no set.
 - **Test:** the same 8 held-out days as `experiments/m1_learning_curve.yml`.
-- **Calibration:** 6 days from the 30-day pool, 1 or 2 per year, fixed seed 42 (*decision*).
-- **Train:** the other 24 days. Every arm trains on these 24 days only, so arms differ in method, not data.
+- **Train and calibrate by cross-fitting (user decision):** the 30 pool days are split into 5 day-folds of 6 days,
+  year-stratified, seed 42. For each fold, a point model trains on the other 24 days and its absolute errors on the
+  6 left-out days are kept. Together this gives out-of-sample errors for all 30 days. The **final point model trains
+  on all 30 days.** The widths of N and C come from those 30 days of out-of-sample errors. The final model is a little
+  better than the 24-day models that made the errors, so ranges come out slightly wide: the safe direction.
 - Same 18 features and the champion params (`skywatch.ml.eta_touchdown@champion`), 3 seeds.
 
 ## 3. Arms (the methods)
 | Arm | What it does |
 |---|---|
-| **N** (naive baseline) | Point model + one constant half-width: the 80th percentile of the absolute error on the calibration days |
-| **C** (banded conformal) | Same point model; the half-width is the 80th percentile of the absolute error *inside each band of predicted minutes* (bands: <5, 5-10, 10-20, 20+ min; *decision*), from the calibration days |
-| **Q** (quantile) | Two LightGBM models with `objective=quantile`, alpha 0.10 and 0.90, champion params otherwise; no calibration days used |
+| **N** (naive baseline) | Point model (30 days) + one constant half-width: the 80th percentile of the out-of-sample absolute error |
+| **C** (banded conformal) | Same point model; the half-width is the 80th percentile of the absolute error *inside each band of predicted minutes* (bands: <5, 5-10, 10-20, 20+ min; *decision*), from the out-of-sample errors |
+| **Q** (quantile) | Two LightGBM models with `objective=quantile`, alpha 0.10 and 0.90, champion params otherwise, trained on the 30 days; no calibration needed |
 
 N is the floor: a range with a fixed width is always available, so a failed C or Q still ships N.
 
@@ -52,9 +56,9 @@ The verdict is computed by code (a pure function with tests), not by me.
 ## 7. Build steps (no compute until step 3)
 1. `src/lib/intervals.py`, pure Python/NumPy: `coverage`, `width`, `band_halfwidths`, `apply_bands`, the rule
    function `judge(...)`. Tests with boundary cases and three deliberate breakages, like `dq.py`.
-2. The spec file and a small runner `src/run_intervals.py` (fits N/C/Q, writes `skywatch.ml.m1_intervals`).
+2. The spec file and a small runner `src/run_intervals.py` (cross-fits, then fits N/C/Q, writes `skywatch.ml.m1_intervals`).
    Offline test of the runner logic on synthetic data.
-3. Commit the spec, then one serverless run (about 5 fits x 3 seeds, a few minutes), record the result here.
+3. Commit the spec, then one serverless run (per seed: 5 cross-fit fits + the final point model + 2 quantile models; 3 seeds; a few minutes), record the result here.
 4. Only if a method ships: add `eta_lo` / `eta_hi` to `skywatch.stream.predictions` and show the range in the App
    and briefing. Add live coverage to the monitor. Both need a separate review.
 
