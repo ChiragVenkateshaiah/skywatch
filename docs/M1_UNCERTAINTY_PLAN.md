@@ -73,3 +73,21 @@ half-width, a wrong quantile. ✅ Notebook `src/run_intervals.py` and job `resou
 (`bundle validate` OK). Not run on Databricks yet. A seed is saved as soon as it ends (a quota stop loses one seed).
 Known limit: a banded range has equal coverage in each band, which does not guarantee a smaller *mean* width than
 one constant range. C beating N by 10 % is a real question, not a given.
+
+### Step 3 result (2026-12-11): the frozen rule says **ship N** (a constant-width range)
+Run `m1_intervals` (spec hash in `skywatch.ml.experiment_runs`), 3 seeds, about 4 min, 72 rows in `skywatch.ml.m1_intervals`.
+Pooled over the 8 test days: **N** coverage 0.814, width 4.04 min; **C** coverage 0.809, width 3.90 (3.5 % narrower);
+**Q** coverage 0.780, width 4.43 (10 % wider). All three are calibrated by the pooled and per-day rule
+(N 8 of 8 days in 0.70-0.90, C 7 of 8, Q 8 of 8). Neither C nor Q is 10 % narrower than N on even one day
+(C: 2.9 % to 5.1 % narrower; Q: 3.5 % to 17.7 % wider), so **N ships**: prediction ± 2.0 min for about 80 % coverage.
+Per-day coverage (N): 2023-06 0.823, 2023-08 0.846, 2024-06 0.808, 2024-08 0.877, 2025-02 0.773, 2025-06 0.889,
+2026-10 0.769, 2026-11 0.709.
+Read with care:
+- The error size hardly depends on the predicted minutes (the bands of C are almost the same width), so there is
+  little for C to gain. A constant ± 2 min is a fair summary of how Model 1 errs.
+- **Coverage falls on the newest days** (0.77 on 2026-10, 0.71 on 2026-11; C was 0.696, below the 0.70 floor on
+  the last day). The error drifts upward over time, as the learning curve also suggested. A range calibrated on the
+  past under-covers the future, so any shipped range needs a live coverage check in the monitor.
+- The 10 % bar and the other thresholds were fixed before the run and were not changed.
+Next: step 4 (add `eta_lo` / `eta_hi` = prediction ∓ the half-width to `skywatch.stream.predictions`, show it in the
+App and briefing, add live coverage to the monitor) needs its own review before any change to a shipped table.
