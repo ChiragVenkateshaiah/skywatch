@@ -112,3 +112,52 @@ def judge(results: dict[str, list[DayResult]]) -> tuple[str, str]:
                       + (" beats N" if win.get(a) else "") for a in sorted(results))
     note = "" if cal["N"] else " | N itself is not calibrated: the error drifts between periods"
     return ship, f"ship {ship} | {text}{note}"
+
+
+# ---- the spec file (experiments/m1_intervals.yml) ----------------------------------------------------
+
+@dataclass(frozen=True)
+class IntervalSpec:
+    name: str
+    schema: str
+    test: list[str]
+    pool: list[str]
+    folds: int
+    fold_seed: int
+    seeds: list[int]
+    params_from: str
+    results_table: str
+    spec_hash: str
+
+
+def load_spec(path) -> IntervalSpec:
+    import hashlib
+    from pathlib import Path
+
+    import yaml
+    path = Path(path)
+    raw = yaml.safe_load(path.read_text())
+    test, pool = sorted(str(d) for d in raw["test"]), sorted(str(d) for d in raw["pool"])
+    if set(test) & set(pool):
+        raise ValueError(f"days in both test and pool: {sorted(set(test) & set(pool))}")
+    if len(set(test)) != len(test) or len(set(pool)) != len(pool):
+        raise ValueError("a day is listed twice")
+    k = int(raw["folds"])
+    if not 2 <= k <= len(pool):
+        raise ValueError("folds must be between 2 and the number of pool days")
+    return IntervalSpec(name=raw["name"], schema=raw["data"]["schema"], test=test, pool=pool, folds=k,
+                        fold_seed=int(raw["fold_seed"]), seeds=[int(s) for s in raw["seeds"]],
+                        params_from=raw["params_from"], results_table=raw["results_table"],
+                        spec_hash=hashlib.sha256(path.read_bytes()).hexdigest()[:16])
+
+
+def to_day_results(rows: list[dict]) -> dict[str, list[DayResult]]:
+    """Rows (day, arm, n, coverage, width) from several seeds -> per arm, one DayResult per day (mean over seeds)."""
+    acc: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in rows:
+        acc[(r["arm"], r["day"])].append(r)
+    out: dict[str, list[DayResult]] = defaultdict(list)
+    for (arm, day), rs in sorted(acc.items()):
+        out[arm].append(DayResult(day, int(rs[0]["n"]), float(np.mean([r["coverage"] for r in rs])),
+                                  float(np.mean([r["width"] for r in rs]))))
+    return dict(out)

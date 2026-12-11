@@ -64,3 +64,12 @@ The verdict is computed by code (a pure function with tests), not by me.
 
 ## 8. Not in this plan
 No change to the champion point model, no promotion (`promote_eta.py` and the gate stay as they are).
+
+### Step 2 status (2026-12-11)
+✅ Spec `experiments/m1_intervals.yml` (test and pool copied from the learning curve; a test checks they match).
+✅ `src/lib/intervals_fit.py` (cross-fit and N/C/Q for one seed, models injected) with 6 offline tests and 4 deliberate
+breakages caught: the fold's own days leaking into its model, the test days leaking into the final model, a wrong
+half-width, a wrong quantile. ✅ Notebook `src/run_intervals.py` and job `resources/skywatch.intervals.job.yml`
+(`bundle validate` OK). Not run on Databricks yet. A seed is saved as soon as it ends (a quota stop loses one seed).
+Known limit: a banded range has equal coverage in each band, which does not guarantee a smaller *mean* width than
+one constant range. C beating N by 10 % is a real question, not a given.
