@@ -54,7 +54,7 @@ The verdict is computed by code (a pure function with tests), not by me.
   the number of choices small; the rule is written before the fit.
 
 ## 7. Build steps (no compute until step 3)
-1. `src/lib/intervals.py`, pure Python/NumPy: `coverage`, `width`, `band_halfwidths`, `apply_bands`, the rule
+1. ✅ (2026-12-11, 12 tests, 5 mutations caught) `src/lib/intervals.py`, pure Python/NumPy: `coverage`, `width`, `band_halfwidths`, `apply_bands`, the rule
    function `judge(...)`. Tests with boundary cases and three deliberate breakages, like `dq.py`.
 2. The spec file and a small runner `src/run_intervals.py` (cross-fits, then fits N/C/Q, writes `skywatch.ml.m1_intervals`).
    Offline test of the runner logic on synthetic data.
