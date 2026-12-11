@@ -141,3 +141,10 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
   they come from the 17 new 2023-24 days. Then (a) arm D is only 27 + 9 = 36 days (1.33x, not 1.6x), and
   (b) D contains 2023-24 days and the test days are 2023-24 days, so D could win because of era match,
   not because of more data. The spec must fix this before it is committed.
+- **Decision (user, 2026-12-11): nested learning curve replaces the two-arm A/D design.** Spec
+  `experiments/m1_learning_curve.yml`, written before any fit by `scripts/make_learning_curve_spec.py`
+  (seed 42). Held-out days (2 per year, from the 38 usable): 2023-06-01, 2023-08-01, 2024-06-01,
+  2024-08-01, 2025-02-01, 2025-06-01, 2026-10-01, 2026-11-01. Pool: the other 30 usable days. Arms L10,
+  L20, L30 are nested and keep the year mix (L30: 10/10/6/4 for 2023/24/25/26). Same 18 features, champion
+  params, 3 seeds. Rule: L30 beats L20 by >= 2 % mean MAE and wins on >= 6 of 8 held-out days, else data
+  is not the limit. The 6 thin days are in no arm. L10 vs L20 is reported, not judged.
