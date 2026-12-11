@@ -148,3 +148,17 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
   L20, L30 are nested and keep the year mix (L30: 10/10/6/4 for 2023/24/25/26). Same 18 features, champion
   params, 3 seeds. Rule: L30 beats L20 by >= 2 % mean MAE and wins on >= 6 of 8 held-out days, else data
   is not the limit. The 6 thin days are in no arm. L10 vs L20 is reported, not judged.
+- **Step 5 result (2026-12-11): the pre-registered rule says CONFIRMED, by the smallest margin.** Run
+  `m1_learning_curve` (spec hash ad3b2a7d5c9c14f7), 9 fits, 2 min 18 s, results in
+  `skywatch.ml.m1_learning_curve`. Mean MAE over the 8 held-out days (minutes): L10 1.3634, L20 1.3714,
+  L30 1.3413. L30 vs L20: mean gain +2.30 % (need 2.0 %), won 6/8 (need 6). Per day: 2023-06-01 +4.2 %,
+  2023-08-01 +1.0 %, 2024-06-01 +0.5 %, 2024-08-01 +9.3 %, 2025-02-01 +3.8 %, 2025-06-01 0.0 %,
+  2026-10-01 -2.7 %, 2026-11-01 +2.3 %. All 3 seeds agree (L30 1.339-1.344, L20 1.369-1.373).
+  Read with care:
+  - The curve is not smooth: L20 is not better than L10 (-0.17 %, won 5/8). The gain appears only at L30.
+  - One day carries it: without 2024-08-01 the mean gain of the other 7 days is about +1.3 %, under the 2 % bar.
+  - 6 wins of 8 by luck alone has probability 37/256 = 14.5 % (sign test). The rule is a pass, not strong proof.
+  - Held-out error is worst on the newest days (2026-10, 2026-11: 1.5 to 1.9 min), which suggests a
+    time drift, not only a data-volume effect.
+  Conclusion: more days of the same kind help Model 1 a little at best. It does not justify more downloads
+  or a 4-month hunt now. Next model work is uncertainty ranges and features (see roadmap order).
