@@ -1,0 +1,110 @@
+# SkyWatch — ship the M1 prediction range (step 4 of `M1_UNCERTAINTY_PLAN.md`)
+
+Status: **design for review. No code, table or job is changed by this document.**
+Written 2026-12-14, after PR #74 (the frozen rule shipped N: prediction ± 2.0 min, about 80 % coverage).
+
+## 1. Goal
+
+Show "13 min (11–15)" instead of "13 min" in the App, the briefing and the chat tools, and
+warn when the range stops being right. The range is a constant half-width (arm N).
+
+## 2. Facts found before designing (read-only queries, 2026-12-14)
+
+1. **The 2.0 min came from a different model.** The experiment trained on a 30-day pool. The live
+   model is `eta_touchdown@champion` (v9), trained by `train_eta.py` on all days but one test day.
+   A half-width belongs to one model version, so it must be stored per version and checked for v9.
+2. **Live coverage cannot be measured today.** `skywatch.stream.predictions` has 2 rows
+   (one run, 2026-11-27). `predictions_scored` has 0 rows. Live scoring is paused for the Free
+   Edition quota, and the demo refresh resets `predictions` and scores one short burst.
+   A coverage check that reads only live data will say "insufficient data" for a long time.
+3. **Coverage already falls on the newest days** (0.77, then 0.71 on 2026-11-01). A range from the
+   past under-covers the future, so the check matters more than the display.
+4. `monitor.py` already has the pattern to copy: `model_health` rows with `check_type`,
+   `metric_name`, `value`, `severity`, `detail`, and "insufficient data" when n is too small.
+
+## 3. Design
+
+### 3.1 One small table: `skywatch.ml.eta_interval`
+
+| column | meaning |
+|---|---|
+| `model_version` | the champion version this width belongs to (key) |
+| `halfwidth_min` | half-width in minutes |
+| `target_coverage` | 0.80 |
+| `n_errors`, `calibrated_on_days` | how many errors, from which days |
+| `source` | `experiment` (2.0 from PR #74) or `champion_calibration` |
+| `created_at` | when the row was written |
+
+`score_eta.py` reads the row for the champion version it loaded. **No row for that version: it writes
+no range (`eta_lo` / `eta_hi` null) and says so in the log.** It never invents a width.
+
+### 3.2 Calibrate v9 itself (new notebook `src/calibrate_interval.py`)
+
+Same method as the experiment, applied to the live model: take the champion's absolute errors on days
+**it did not train on**, and set the half-width to the ceil((n+1)·0.8)-th smallest error
+(`lib.intervals.halfwidth`, already tested). Candidate days: the 16 new 2023–24 days, loaded after v9 was
+registered (to be verified with the version's creation time before use). Write one row to `eta_interval`.
+Caveat to state in the table: those days are older than the newest days, so the width may be too narrow
+for 2026 data; §3.5 is what catches this.
+
+If v9 saw some of those days, the notebook stops and says which. It does not guess.
+
+### 3.3 `predictions` gets two columns
+
+`eta_lo_min = max(0, predicted_eta_min − h)`, `eta_hi_min = predicted_eta_min + h`, plus `halfwidth_min`
+(so a past row keeps the width it was shown with). Written by `score_eta.py` with `mergeSchema`, which
+the notebook already uses. Old rows keep nulls. `predictions_scored` carries the three columns and gets a
+`covered` flag (`abs(error_min) <= halfwidth_min`).
+
+### 3.4 Where the range appears
+
+- **App** (`app/data.py`, `app/dashboard.py`): the map tooltip becomes "ETA 13 min (11–15)". The arrivals
+  table gets one "range" column. A caption says what it means: "about 8 in 10 landings fall inside".
+- **Briefing** (`lib/briefing.py`, `brief_ops.py`): the facts dict gets the range of the next arrival.
+  The briefing check ("checked against the data") must accept the two new numbers, or the LLM text
+  fails and falls back to the template. The template sentence becomes
+  "First is DAL123 in 13 minutes (about 11 to 15)."
+- **Chat tools** (`chat_tools.sql`): the arrival functions return `eta_lo_min`, `eta_hi_min`.
+
+### 3.5 Live coverage check in `monitor.py`
+
+New `check_type = coverage`: share of `predictions_scored` rows for the champion in the drift window with
+`covered = true`. Severity `significant` when coverage < 0.70 (the floor from the frozen rule) and
+`n >= min_coverage_n` (proposal 200). Below that n: write a row with severity `insufficient_data`.
+Per-day coverage is also written, so one bad day is visible.
+
+**Honest limit (fact 2):** in the demo this will mostly say "insufficient data". That is correct, and it
+is shown as such, not as "OK". See decision D3 for a check that has data.
+
+## 4. Tests (before any run)
+
+- `halfwidth` stays as is. New pure functions in `lib/intervals.py` or a new `lib/range_ship.py`:
+  `apply_range(pred, h)` (clip at 0), `coverage_row(...)` (severity from n and the floor).
+- Offline unit tests: clip at 0, no row for the version gives null range, n just below and above the
+  minimum, coverage exactly 0.70 (integer compare, like `usable_day`), briefing check accepts the new
+  numbers and still rejects an invented one.
+- Mutation checks on each new function, as in the last two PRs.
+- `ruff check src app tests serving_staging` clean; `databricks bundle validate`.
+
+## 5. Order of work (one small PR each, review between)
+
+1. Pure functions and tests (no Databricks change).
+2. `calibrate_interval.py`, run once, row for v9 written and reviewed by you.
+3. `score_eta.py` writes the range, `predictions_scored` gets `covered`. One scoring run.
+4. App, briefing, chat tools show the range.
+5. Coverage check in `monitor.py`.
+
+## 6. Decisions needed from you
+
+- **D1. Width for v9:** (a) calibrate v9 on days it did not train on (recommended), or (b) use 2.0 from the
+  experiment as is, tagged `source=experiment`.
+- **D2. Wording in the App:** "13 min (11–15)" with a caption (recommended), or a shaded bar on the map.
+- **D3. A check that has data:** (a) live check only, mostly "insufficient data" in the demo,
+  or (b) also a **replay check**: score the champion on the newest complete day(s) it did not train on and
+  compute coverage the same way. It works without live traffic. It costs one more small job.
+- **D4. Alert threshold:** 0.70 coverage floor and n ≥ 200 (proposal), or other values.
+
+## 7. Not in this plan
+
+No change to the champion point model, to promotion, or to the SQL Alert (that stays in the monitor-fix item).
+A retrain on the 30-day pool is a separate gated decision: the learning curve passed only at the margin.
