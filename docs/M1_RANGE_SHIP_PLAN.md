@@ -1,6 +1,6 @@
 # SkyWatch — ship the M1 prediction range (step 4 of `M1_UNCERTAINTY_PLAN.md`)
 
-Status: **design for review. No code, table or job is changed by this document.**
+Status: **decisions D1-D4 made 2026-12-14; step 1 done (pure functions). No table or job is changed yet.**
 Written 2026-12-14, after PR #74 (the frozen rule shipped N: prediction ± 2.0 min, about 80 % coverage).
 
 ## 1. Goal
@@ -108,3 +108,25 @@ is shown as such, not as "OK". See decision D3 for a check that has data.
 
 No change to the champion point model, to promotion, or to the SQL Alert (that stays in the monitor-fix item).
 A retrain on the 30-day pool is a separate gated decision: the learning curve passed only at the margin.
+
+## 8. Decisions (2026-12-14, user)
+
+- **D1:** calibrate v9 itself on days it did not train on (stop and report if it saw them).
+- **D2:** text with a caption: "13 min (11-15)", about 8 in 10 landings fall inside.
+- **D3:** live check and a replay check.
+- **D4:** significant when coverage < 70 % with n >= 200; fewer rows is `insufficient_data`.
+
+## 9. Progress
+
+### Step 1 (2026-12-14): pure functions and tests, no Databricks change
+`src/lib/range_ship.py`: `pick_halfwidth` (exact version only, never a neighbour; two rows or a bad width is an
+error), `range_for` (no width gives no range; lo clipped at 0), `covered_flags` (boundary counts as inside; a row
+shown without a range is never covered), `coverage_row` (integer compare against the floor; below `min_rows` it
+says `insufficient_data`), `unseen_days` / `check_unseen`. 10 tests in `tests/test_range_ship.py`.
+Mutation checks: 7 deliberate breakages; 6 were caught at once. One survived (rounding the coverage value to one
+decimal); a test for the exact value was added and now catches it.
+Known: the full suite has 1 failure and 22 errors from pyspark in this environment (`test_geometry`,
+`test_eta_features`); they fail the same way without these files.
+Next: step 2, `calibrate_interval.py`. Open question for it: how to know which days v9 trained on. `train_eta.py`
+logs only the test day, not the training days, so the notebook must derive them (version creation time against
+when each day was loaded) and stop if that is not clear.
