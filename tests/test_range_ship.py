@@ -63,3 +63,60 @@ def test_unseen_days_and_check_unseen():
 
 def test_coverage_row_value_is_the_exact_share():
     assert rs.coverage_row(143, 200)["value"] == 0.715
+
+
+import pandas as pd  # noqa: E402
+
+
+def test_seen_split_by_ingest_time_strict():
+    t = pd.Timestamp
+    seen, unseen = rs.seen_split({"a": t("2026-09-07"), "b": t("2026-12-10"), "c": t("2026-09-18 00:17")},
+                                 t("2026-09-18 00:17"))
+    assert seen == ["a", "c"] and unseen == ["b"]       # equal time counts as seen (safe side)
+
+
+def test_split_unseen_newest_check_older_calibrate():
+    cal, chk = rs.split_unseen(["d5", "d1", "d3", "d2", "d4"], 2)
+    assert cal == ["d1", "d2", "d3"] and chk == ["d4", "d5"]
+    with pytest.raises(ValueError):
+        rs.split_unseen(["a", "b"], 2)
+    with pytest.raises(ValueError):
+        rs.split_unseen(["a", "b", "c"], 0)
+
+
+class _Shift:                                   # predicts truth + a fixed bias, so errors are known exactly
+    def __init__(self, bias):
+        self.bias = bias
+
+    def predict(self, X):
+        return X["t"].to_numpy(dtype=float) + self.bias
+
+
+def _frame(day, errs):
+    t = np.full(len(errs), 10.0)
+    return pd.DataFrame({"obs_date": day, "t": t, "y": t - np.asarray(errs)})   # model gives t+bias; y set per row
+
+
+def test_calibrate_halfwidth_and_check_coverage():
+    # model predicts t; y = t - e, so abs error = |e|. calibration errors 1..10 -> n=10, k=ceil(11*0.8)=9 -> half 9
+    cal = _frame("c1", list(range(1, 11)))
+    chk = _frame("k1", [0, 5, 9, 9.5])                    # inside half=9: 0, 5, 9 yes; 9.5 no
+    out = rs.calibrate(pd.concat([cal, chk]), ["t"], "y", _Shift(0.0), ["c1"], ["k1"])
+    assert out["halfwidth_min"] == 9 and out["n_errors"] == 10
+    assert out["check"][0]["covered"] == 3 and out["check_coverage"] == 0.75 and out["check_n"] == 4
+
+
+def test_calibrate_refuses_shared_or_missing_days():
+    df = pd.concat([_frame("a", [1, 2]), _frame("b", [1, 2])])
+    with pytest.raises(ValueError, match="both"):
+        rs.calibrate(df, ["t"], "y", _Shift(0.0), ["a"], ["a"])
+    with pytest.raises(ValueError, match="no rows"):
+        rs.calibrate(df, ["t"], "y", _Shift(0.0), ["a"], ["zzz"])
+
+
+def test_calibrate_uses_the_range_clip_at_zero():
+    # prediction 1.0 with half 9 -> lo clipped to 0; a true time of 0.5 is inside
+    cal = pd.DataFrame({"obs_date": "c", "t": 10.0, "y": 10.0 - np.arange(1, 11)})
+    chk = pd.DataFrame({"obs_date": "k", "t": [1.0], "y": [0.5]})
+    out = rs.calibrate(pd.concat([cal, chk]), ["t"], "y", _Shift(0.0), ["c"], ["k"])
+    assert out["check"][0]["covered"] == 1

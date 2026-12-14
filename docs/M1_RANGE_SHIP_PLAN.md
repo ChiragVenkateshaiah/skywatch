@@ -143,3 +143,16 @@ Champion `eta_touchdown@champion` is v9: registered 2026-09-18 00:17 UTC (run st
   no full rebuild after 2026-09-14), but `check_unseen` still runs inside the notebook as the last guard.
 Consequence: calibrating on the 20 unseen days is allowed. They span two eras (2023-24 and 2026), and coverage
 is known to fall on the newest days, so which days calibrate and which days check the range is a decision (D5).
+
+**D5 (2026-12-14, user): option A.** The 17 older unseen days (2023-01-01 to 2024-05-01) calibrate the width; the
+3 newest unseen days (2026-10-01, 2026-11-01, 2026-12-01) only check it. If the check fails, switch to option C and say so.
+
+### Step 2 code (2026-12-14): built and tested, not run on Databricks yet
+`src/lib/range_ship.py` gained `seen_split` (ingest time against the version's creation time; equal time counts as
+seen), `split_unseen` (newest N check, older calibrate) and `calibrate` (half-width from the model's own errors on the
+calibration days, coverage per check day). `src/calibrate_interval.py` and job `skywatch_calibrate_interval`
+(`bundle validate` OK). The notebook only prints unless `write=true`; it refuses to write a second row for a version.
+Tests: 15 in `tests/test_range_ship.py`. Mutation checks on the new code: 10 breakages, 9 caught; the survivor swaps
+`make_range` for `pred +/- half`, an equivalent change here (the clip at 0 cannot change coverage, since the true
+time is never below 0.5 min).
+Next: deploy, run with `write=false`, review the half-width and the check coverage, then run with `write=true`.

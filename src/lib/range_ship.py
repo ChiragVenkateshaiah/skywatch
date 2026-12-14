@@ -73,3 +73,47 @@ def check_unseen(candidate_days, train_days) -> list:
     if overlap:
         raise ValueError(f"the model trained on {len(overlap)} of these days: {[str(d) for d in overlap]}")
     return list(candidate_days)
+
+
+def seen_split(first_ingest_by_day: dict, model_created) -> tuple[list, list]:
+    """(seen, unseen) days. A day is seen if it entered the pipeline strictly before the model was created.
+    Equal to the creation time counts as unseen-unknown, so it is treated as seen (the safe side)."""
+    seen = sorted(d for d, t in first_ingest_by_day.items() if t <= model_created)
+    unseen = sorted(d for d, t in first_ingest_by_day.items() if t > model_created)
+    return seen, unseen
+
+
+def split_unseen(unseen_days_sorted, n_check: int = 3) -> tuple[list, list]:
+    """Decision D5, option A: the newest `n_check` unseen days check the range, the older ones calibrate it.
+    The two lists never share a day; the check is then a real test of the width on the newest era."""
+    days = sorted(unseen_days_sorted)
+    if n_check < 1 or len(days) <= n_check:
+        raise ValueError(f"need more than {n_check} unseen days to split, have {len(days)}")
+    return days[:-n_check], days[-n_check:]
+
+
+def calibrate(pdf, feats, target, model, calib_days, check_days, *, day_col="obs_date", q: float = 0.80) -> dict:
+    """Half-width from the model's own absolute errors on `calib_days`, then coverage on each of `check_days`.
+    `model` only needs .predict(X). The two day lists must not share a day."""
+    from lib import intervals as iv   # local: keeps this module importable without numpy-heavy work at import
+
+    if set(calib_days) & set(check_days):
+        raise ValueError("a day is in both the calibration and the check set")
+    for d in [*calib_days, *check_days]:
+        if not (pdf[day_col] == d).any():
+            raise ValueError(f"no rows for day {d}")
+    cal = pdf[pdf[day_col].isin(calib_days)]
+    err = np.abs(np.asarray(model.predict(cal[feats]), dtype=float) - cal[target].to_numpy(dtype=float))
+    half = iv.halfwidth(err, q)
+    check, n_all, n_in = [], 0, 0
+    for d in check_days:
+        x = pdf[pdf[day_col] == d]
+        p = np.asarray(model.predict(x[feats]), dtype=float)
+        y = x[target].to_numpy(dtype=float)
+        lo, hi = iv.make_range(p, half)
+        inside = int(((y >= lo) & (y <= hi)).sum())
+        n_all, n_in = n_all + len(x), n_in + inside
+        check.append({"day": d, "n": int(len(x)), "covered": inside, "coverage": inside / len(x)})
+    return {"halfwidth_min": half, "n_errors": int(err.size), "calib_mae": float(err.mean()),
+            "check": check, "check_covered": n_in, "check_n": n_all,
+            "check_coverage": n_in / n_all if n_all else None}
