@@ -1,6 +1,6 @@
 # More Data Didn't Make My Model Smarter (Much). Here's How I Know.
 
-*I loaded 17 more months of flight-transponder history into a free-tier Databricks workspace, wrote the pass rule before the run, and the result passed by the thinnest margin the rule allowed. That margin is the interesting part.*
+*I loaded 17 more months of flight-transponder history, one day from each month, into a free-tier Databricks workspace, wrote the pass rule before the run, and the result passed by the thinnest margin the rule allowed. That margin is the interesting part.*
 
 **44 days of data · 38 usable · 9 fits in about 2 minutes · +2.30 % against a 2.0 % bar · a range of ±2.0 min**
 
@@ -126,6 +126,8 @@ During the 6.5-hour download I kept asking, "is it still running?" My check, `pg
 ## What's next
 
 The range needs to reach the app and the briefing, together with a live coverage check that warns when the error drifts. After that I want to put guardrails around an experiment agent that proposes tests: it may only suggest new model arms inside frozen templates, and code, not the language model, decides every verdict.
+
+If you have loaded more data into a model lately, I would like to know how you checked that it helped. What was your pass rule, and did you write it before the run?
 
 ---
 
