@@ -156,3 +156,13 @@ Tests: 15 in `tests/test_range_ship.py`. Mutation checks on the new code: 10 bre
 `make_range` for `pred +/- half`, an equivalent change here (the clip at 0 cannot change coverage, since the true
 time is never below 0.5 min).
 Next: deploy, run with `write=false`, review the half-width and the check coverage, then run with `write=true`.
+
+### Step 2 result (2026-12-14): print-only run, nothing written
+Job run `21688745894784` (about 1 min 15 s, serverless): `write=false`, v9, 17 unseen days calibrate, 3 newest check, no thin day.
+- **Half-width 2.277 min** from 409,972 out-of-sample errors on 2023-01-01 to 2024-05-01 (v9's MAE there 1.556 min; its registered MAE is 1.139 on one 2026 day).
+- **Check coverage 77.7 %** on 72,742 rows of the 3 newest days (target 80 %, floor 70 %): 2026-10-01 0.779, 2026-11-01 0.705, 2026-12-01 0.833.
+  `coverage_row` says severity `none`. All three days sit inside the 0.70-0.90 band of the frozen experiment rule; 2026-11-01 is close to the floor.
+- Reading: option A passes. The width is wider than the experiment's 2.0 (that came from a different model). The
+  older-era width holds on the newest era, with little margin on 2026-11-01. Rows are snapshots, so the rows of one
+  flight are not independent; the same counting was used in the experiment, so the numbers compare.
+Next: user decides whether to write the row (`--params write=true`).
