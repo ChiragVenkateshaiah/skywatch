@@ -166,3 +166,9 @@ Job run `21688745894784` (about 1 min 15 s, serverless): `write=false`, v9, 17 u
   older-era width holds on the newest era, with little margin on 2026-11-01. Rows are snapshots, so the rows of one
   flight are not independent; the same counting was used in the experiment, so the numbers compare.
 Next: user decides whether to write the row (`--params write=true`).
+
+### Step 2 done (2026-12-14): the width for v9 is stored
+Job run with `write=true` (about 1 min 20 s). `skywatch.ml.eta_interval` has exactly one row: v9, half-width
+2.276538 min, target 0.80, 409,972 errors, check days 2026-10-01 / 11-01 / 12-01, check coverage 0.7766, source
+`champion_calibration`, created 2026-12-14 13:40 UTC (read back with a query). The notebook refuses a second row
+for v9. Next: step 3, `score_eta.py` writes `eta_lo_min`, `eta_hi_min`, `halfwidth_min`; `predictions_scored` gets `covered`.
