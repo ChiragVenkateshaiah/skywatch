@@ -272,3 +272,52 @@ no gap: every START follows an END, and anything done between them is recorded i
   4. Other open items: doc-05 prompt rule (optional); re-record clips after `scripts/demo_ready.py`
      (12:00–23:00 UTC); "Lite" bundle rename; exp 3 re-run only if wanted.
   5. Before any App demo: refresh data, start App, check freshness pill; stop App and warehouse after.
+
+<!-- checkpoint type=END ts=2026-12-14T09:48Z -->
+## 2026-12-14 · END · 09:48 UTC
+
+- **Since:** START 2026-12-09 07:18 UTC (no END was recorded for 12-09 to 12-13; this entry covers
+  all of it, so the chain has no gap).
+- **Done (git/GitHub):**
+  - Merged: #71 experiment framework (12-09 07:18), #72 Arc 2 groundwork (12-10 04:50).
+  - `feat/usable-day-gate` (PR #73, open, CI pass): `usable_day()` + 12 tests + `scripts/day_quality.py`,
+    plus the DATA_SCALEUP_PLAN progress entries.
+  - `feat/learning-curve` (PR #74, open, stacked on #73): learning-curve spec and result.
+  - `feat/m1-uncertainty-plan` (PR #75, open, stacked on #74): intervals code, spec, job, result,
+    the Monday article, and `docs/M1_RANGE_SHIP_PLAN.md` (design for review).
+- **Done (from the session, not visible in git):**
+  - Downloaded and uploaded 17 more ADS-B days (2023-06-01 plus 16 days): 23,040 + 1,440 files, 0 missing,
+    1,440 files per day in the Volume. Bronze, Silver (full refresh) and Gold ran. 44 days loaded:
+    38 usable, 6 thin (2025-09/11, 2026-01/03/05/06; 180 s cadence, 54-62 % confirmed).
+  - Learning curve run (9 fits, 2 min 8 s): L10 1.3634, L20 1.3714, L30 1.3413 min; L30 vs L20 +2.30 %,
+    6 of 8 days, CONFIRMED at the limit (one day carries it). Decision: no more downloads.
+  - Intervals run (about 4 min): frozen rule ships N (prediction ± 2.0 min), pooled coverage 0.814;
+    C 3.5 % narrower (not enough), Q wider. Coverage falls on the newest days (0.77, 0.71).
+  - Article for Monday written, user scheduled it. Video `SkyWatch_data_arc.mp4` (1:43) recorded and
+    checked by the user (in `C:\Users\chirag\Videos\`, not in the repo).
+  - Read-only check 12-14: `predictions` has 2 rows, `predictions_scored` has 0, champion is v9.
+- **In progress:** branch `feat/m1-uncertainty-plan`, pushed, clean; PRs #73, #74, #75 open and
+  stacked (merge in that order, retarget each to `main` after the one below merges). #73 CI green;
+  #74 and #75 show no CI because their base is not `main`. Uncommitted: nothing.
+- **Decisions:** nested learning curve (L10/L20/L30, same 8 test days); 80 % coverage, cross-fit with
+  30 train days and 5 day-folds, 4 bands, fallback N; no more downloads after the 16 days; `skywatch.wxtest`
+  drop still declined; video made with the same tools as the first one.
+- **Blockers / risks:**
+  - Step 4 design waits for the user's answers D1-D4 (width for v9, wording, replay check, alert floor).
+  - The ±2.0 min came from a 30-day-pool model, not champion v9 (must be calibrated for v9).
+  - Live coverage cannot be measured: scoring is paused and `predictions_scored` is empty.
+  - Coverage drifts down on the newest days (0.71 on 2026-11-01).
+  - Side effects of the video work: an unsaved draft tab in the SQL Editor ("New Query 2026-12-13 08:51:31"),
+    and a saved Chromium login profile under `/tmp/claude-1000/.../video/profile` (temporary).
+- **Live state:** App STOPPED (UNAVAILABLE); warehouse STOPPED; schedules paused (as at the last END);
+  CLI auth OK; last refresh not checked.
+- **Next:**
+  1. Merge #73, then retarget #74 to `main` and merge, then #75 (`! gh pr merge <n> --merge`; user's call).
+  2. Answer D1-D4 in `docs/M1_RANGE_SHIP_PLAN.md`, then build step 1 (pure functions + tests, no Databricks change).
+  3. `calibrate_interval.py` for champion v9 (check v9's creation time against the 16 new days first), then
+     `score_eta.py` writes `eta_lo/eta_hi`, then App/briefing/chat tools, then the monitor coverage check.
+  4. Wire `usable_day()` into `build_gold`; fix the monitor (expected-paused state, PSI without hour/day-of-week,
+     the SQL Alert).
+  5. Later: Arc 2 steps 5-7, ops-agent golden set, `system.billing` check, M2 seasons/trend and monitoring.
+  6. Before any App demo: `scripts/demo_ready.py`, start the App, check the freshness pill; stop App and
+     warehouse afterwards.
