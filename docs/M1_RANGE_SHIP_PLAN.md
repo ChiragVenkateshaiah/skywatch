@@ -130,3 +130,16 @@ Known: the full suite has 1 failure and 22 errors from pyspark in this environme
 Next: step 2, `calibrate_interval.py`. Open question for it: how to know which days v9 trained on. `train_eta.py`
 logs only the test day, not the training days, so the notebook must derive them (version creation time against
 when each day was loaded) and stop if that is not clear.
+
+### Step 2, read-only check (2026-12-14): which days has champion v9 not seen?
+Champion `eta_touchdown@champion` is v9: registered 2026-09-18 00:17 UTC (run start 00:16), held-out day
+2026-09-01, registered test MAE 1.139 min. `train_eta.py` does not log the training days, but
+`bronze_aircraft._ingest_ts` says when each day entered the pipeline (read-only query, 44 first-of-month days):
+- **Before v9 (seen, 24 days):** 2024-06-01 to 2026-09-01, all ingested 2026-09-07. 2026-09-01 was held out.
+- **After v9 (unseen, 20 days):** 17 days 2023-01-01 to 2024-05-01 (ingested 2026-12-10) and 2026-10-01, 2026-11-01,
+  2026-12-01 (ingested 2026-12-06). All 20 are dense days (98.6 % to 99.7 % confirmed); the 6 thin days are all
+  among the seen ones.
+- Limit of the evidence: `_ingest_ts` is the bronze load time. It is trustworthy here (the bronze history shows
+  no full rebuild after 2026-09-14), but `check_unseen` still runs inside the notebook as the last guard.
+Consequence: calibrating on the 20 unseen days is allowed. They span two eras (2023-24 and 2026), and coverage
+is known to fall on the newest days, so which days calibrate and which days check the range is a decision (D5).
