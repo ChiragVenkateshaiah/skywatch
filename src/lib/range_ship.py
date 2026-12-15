@@ -117,3 +117,10 @@ def calibrate(pdf, feats, target, model, calib_days, check_days, *, day_col="obs
     return {"halfwidth_min": half, "n_errors": int(err.size), "calib_mae": float(err.mean()),
             "check": check, "check_covered": n_in, "check_n": n_all,
             "check_coverage": n_in / n_all if n_all else None}
+
+
+def covered_sql(error_col: str = "error_min", half_col: str = "halfwidth_min") -> str:
+    """The SQL for `predictions_scored.covered`. Same rule as `covered_flags`: |error| <= the width that was
+    shown; no width shown (NULL, or NaN, which Spark would call larger than every error) gives NULL,
+    never true and never false."""
+    return f"CASE WHEN {half_col} IS NULL OR isnan({half_col}) THEN NULL ELSE abs({error_col}) <= {half_col} END"

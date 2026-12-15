@@ -172,3 +172,14 @@ Job run with `write=true` (about 1 min 20 s). `skywatch.ml.eta_interval` has exa
 2.276538 min, target 0.80, 409,972 errors, check days 2026-10-01 / 11-01 / 12-01, check coverage 0.7766, source
 `champion_calibration`, created 2026-12-14 13:40 UTC (read back with a query). The notebook refuses a second row
 for v9. Next: step 3, `score_eta.py` writes `eta_lo_min`, `eta_hi_min`, `halfwidth_min`; `predictions_scored` gets `covered`.
+
+### Step 3 code (2026-12-15): built and tested, not deployed or run yet
+`src/score_eta.py` reads the width stored for exactly the loaded champion version from `<catalog>.ml.eta_interval`
+(`pick_halfwidth`; no table or no row gives no range) and writes `eta_lo_min`, `eta_hi_min`, `halfwidth_min` to
+`predictions` (`mergeSchema`; old rows stay NULL). `predictions_scored` carries the three columns and `covered`
+(`range_ship.covered_sql`: |error| <= the width that was shown; NULL when none was shown).
+Found on the warehouse with literal rows: Spark counts a NaN width as covered (NaN is larger than every number).
+The notebook turns pandas NaN into NULL before the write, and `covered_sql` also maps NaN to NULL, so both guard it.
+Tests: 17 in `tests/test_range_ship.py`, including a source-text test that pins the wiring of `score_eta.py`
+(4 breakages of the notebook caught). Staging uses the same notebook; its catalog has no `eta_interval`, so it writes no range.
+Next: review the diff, deploy, one scoring run (`skywatch_score_eta`), read back a row.

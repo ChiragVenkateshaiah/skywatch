@@ -120,3 +120,27 @@ def test_calibrate_uses_the_range_clip_at_zero():
     chk = pd.DataFrame({"obs_date": "k", "t": [1.0], "y": [0.5]})
     out = rs.calibrate(pd.concat([cal, chk]), ["t"], "y", _Shift(0.0), ["c"], ["k"])
     assert out["check"][0]["covered"] == 1
+
+
+def test_covered_sql_text_matches_the_python_rule():
+    sql = rs.covered_sql("p.error_min", "p.halfwidth_min")
+    assert sql == ("CASE WHEN p.halfwidth_min IS NULL OR isnan(p.halfwidth_min) THEN NULL "
+                   "ELSE abs(p.error_min) <= p.halfwidth_min END")
+    assert "<=" in sql                                      # boundary counts as inside
+    assert "IS NULL" in sql and "isnan(" in sql              # a missing or NaN width is NULL, never true
+
+
+def test_score_eta_notebook_wires_the_range_helpers():
+    """score_eta.py cannot run without Spark here, so pin the wiring in its source text."""
+    from pathlib import Path
+    src = Path(__file__).resolve().parents[1] / "src" / "score_eta.py"
+    text = src.read_text()
+    cols = ("eta_lo_min", "eta_hi_min", "halfwidth_min")
+    out_cols = text.split("out_cols = [", 1)[1].split("]", 1)[0]
+    assert all(c in out_cols for c in cols)                               # written to predictions
+    assert "rs.pick_halfwidth(_widths, MODEL_VERSION)" in text            # exact version only
+    assert "rs.range_for(score_pdf[\"predicted_eta_min\"], HALF_WIDTH)" in text
+    assert "F.isnan(" in text                                              # NaN -> NULL before the write
+    scored = text.split("CREATE OR REPLACE TABLE {STREAM}.predictions_scored", 1)[1]
+    assert "p.eta_lo_min, p.eta_hi_min, p.halfwidth_min" in scored and "{COVERED_SQL}" in scored
+    assert "rs.covered_sql(" in text
