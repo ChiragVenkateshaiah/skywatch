@@ -183,3 +183,15 @@ The notebook turns pandas NaN into NULL before the write, and `covered_sql` also
 Tests: 17 in `tests/test_range_ship.py`, including a source-text test that pins the wiring of `score_eta.py`
 (4 breakages of the notebook caught). Staging uses the same notebook; its catalog has no `eta_interval`, so it writes no range.
 Next: review the diff, deploy, one scoring run (`skywatch_score_eta`), read back a row.
+
+### Step 3 done (2026-12-15): deployed and run once
+`bundle deploy` (3 files, no resource change) and one `skywatch_score_eta` run (about 1 min 25 s, run `663147849784147`).
+Read back with queries:
+- Latest scoring (2026-12-15 08:32 UTC): 66 inbound aircraft (data as of 2026-12-01 23:58, the last data there is), all 66 with a range,
+  half-width 2.2765 for every row, range symmetric around the prediction, no negative `eta_lo_min`; 3 rows have `eta_lo_min` = 0
+  (clipped: predicted ETA under 2.28 min). `predictions` now has 68 rows (the 2 old rows have no range).
+- `predictions_scored`: 4 rows matched, all with a `covered` flag, 3 covered. Errors +1.21, +2.89, +1.85, +1.95 min (all
+  late predictions). Four rows say nothing about coverage; they only show the columns work. The monitor needs n >= 200.
+Display note for step 4: for an ETA below the half-width the range starts at 0, so it reads "0-4 min"; the App should
+show it as such (no "-1" and no hidden clip).
+Next: step 4, show the range in the App, the briefing and the chat tools.
