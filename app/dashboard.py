@@ -25,6 +25,7 @@ import pydeck as pdk
 import streamlit as st
 
 import data
+from lib import range_text
 from pagefix import align_page_hash
 
 APT_ICAO = os.environ.get("SKYWATCH_APT_ICAO", "KATL")
@@ -183,8 +184,9 @@ with col_map:
     else:
         md = mappable.copy()
         md["colour"] = md["predicted_eta_min"].apply(eta_colour)
-        md["tip"] = (md["callsign"].fillna(md["icao"]) + " · " + md["ac_type"].fillna("?")
-                     + " · ETA " + md["predicted_eta_min"].round(0).astype(int).astype(str) + " min")
+        md["tip"] = (md["callsign"].fillna(md["icao"]) + " · " + md["ac_type"].fillna("?") + " · ETA "
+                     + md.apply(lambda r: range_text.eta_text(r["predicted_eta_min"], r["eta_lo_min"], r["eta_hi_min"]),
+                                axis=1))
         layers = [pdk.Layer("ScatterplotLayer", data=md, get_position="[lon, lat]", get_fill_color="colour",
                             get_radius=2200, pickable=True, opacity=0.85)]
         fm = flags.dropna(subset=["lat", "lon"]) if not flags.empty else flags
@@ -201,6 +203,8 @@ with col_map:
                                  initial_view_state=pdk.ViewState(latitude=APT_LAT, longitude=APT_LON, zoom=7)))
         st.caption("Dot colour = predicted ETA (" + " · ".join(lbl for _, lbl, _ in ETA_BANDS)
                    + ") · rings = alerts · black dot = " + APT_ICAO)
+        if md["eta_lo_min"].notna().any():
+            st.caption(range_text.CAPTION)
 
 with col_chart:
     st.markdown("**Arrival demand — next 3 hours**")

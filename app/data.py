@@ -91,17 +91,28 @@ PHASE_CATEGORIES = ["ground", "climb", "descent", "cruise", "level", "unknown"]
 def latest_predictions() -> pd.DataFrame:
     """Most recent Model 1 scoring run — one row per currently-inbound aircraft,
     with lat/lon (for the map) and the full feature vector (for click-to-predict)."""
-    cols = ("callsign, ac_type, icao, lat, lon, "
-            "predicted_eta_min, predicted_touchdown_ts, snapshot_ts, scored_at, "
-            + ", ".join(ETA_FEATURES))
-    return query(
-        f"""
+    def sql(range_cols: str) -> str:
+        cols = ("callsign, ac_type, icao, lat, lon, "
+                "predicted_eta_min, predicted_touchdown_ts, snapshot_ts, scored_at, "
+                + range_cols + ", ".join(ETA_FEATURES))
+        return f"""
         SELECT {cols}
         FROM predictions
         WHERE scored_at = (SELECT max(scored_at) FROM predictions)
         ORDER BY predicted_touchdown_ts
         """
-    )
+
+    try:
+        return query(sql("eta_lo_min, eta_hi_min, halfwidth_min, "))
+    except RuntimeError as e:
+        # only a table written before the range existed (e.g. staging) gets plain ETAs, no range;
+        # any other failure (warehouse down, timeout) is raised, not retried
+        if "eta_lo_min" not in str(e):
+            raise
+        df = query(sql(""))
+        for c in ("eta_lo_min", "eta_hi_min", "halfwidth_min"):
+            df[c] = float("nan")
+        return df
 
 
 def latest_demand_forecast() -> pd.DataFrame:

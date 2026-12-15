@@ -195,3 +195,20 @@ Read back with queries:
 Display note for step 4: for an ETA below the half-width the range starts at 0, so it reads "0-4 min"; the App should
 show it as such (no "-1" and no hidden clip).
 Next: step 4, show the range in the App, the briefing and the chat tools.
+
+### Step 4, part A (2026-12-15): App map and briefing, built and tested, not deployed
+- `src/lib/range_text.py` (new; App copy in `app/lib/` via `scripts/sync_app_lib.py`): `eta_text(eta, lo, hi)` gives
+  "13 min (11–16)" (half-up rounding, whole minutes, a clipped low end shows as 0); no usable range gives the plain ETA.
+- App: `latest_predictions()` selects `eta_lo_min`, `eta_hi_min`, `halfwidth_min`; a table without them (staging) falls back
+  to plain ETAs, and any other failure is raised, not retried. The map tooltip uses `eta_text`; a caption says
+  "About 8 in 10 landings fall inside it (measured on days the model had not seen)", shown only when a range exists.
+- Briefing: each "next" aircraft carries `eta_lo_min` / `eta_hi_min` (whole minutes, rounded once in the facts so the
+  grounding check compares exactly). The template says "(about 11 to 16)"; the prompt tells the LLM to use those two
+  numbers, never call the range certain, never state a percentage. `brief_ops.py` reads the two columns.
+- Tests: 5 (`range_text`), 8 more in `test_briefing.py`, 4 in `test_app_data_range.py` (stubbed SDK). Mutation checks:
+  11 breakages, all caught after two test fixes (a loose prompt test and the `brief_ops` column list were not pinned).
+- **Part B, not done: chat tools.** `next_arrivals` and `aircraft` (`src/chat_tools.sql`) would return the range, but the chat
+  is gated by a 44-question golden run (`chat-v2.2.3`: 43/44). Changing its tool output needs a new golden run, so it is a
+  separate decision.
+- Needs before the user sees it: deploy the bundle (App code, `brief_ops`), start the App, one briefing run; the briefing
+  prompt changed, so one `scripts/eval_briefing.py` run is advised.
