@@ -139,5 +139,15 @@ def test_a_day_in_both_test_and_train_lists_is_refused(tmp_path):
 
 
 def test_existing_specs_load_with_no_arm_pools():
+    # Specs that declare no per-arm train_days load with empty pools. Two files in experiments/ are not
+    # plain arm specs: m1_learning_curve.yml declares train_days on purpose (next test), and
+    # m1_intervals.yml is read by src/lib/intervals.py, has no "arms" and is not loaded by spec.load.
     for f in SPECS.glob("*.yml"):
-        assert spec.load(f).arm_train_days == {}
+        if f.name in ("m1_learning_curve.yml", "m1_intervals.yml"):
+            continue
+        assert spec.load(f).arm_train_days == {}, f.name
+
+
+def test_learning_curve_spec_loads_with_its_declared_arm_pools():
+    e = spec.load(SPECS / "m1_learning_curve.yml")
+    assert {arm: len(days) for arm, days in e.arm_train_days.items()} == {"L10": 10, "L20": 20, "L30": 30}
