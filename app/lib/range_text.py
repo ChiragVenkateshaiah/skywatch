@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 EN_DASH = "–"
-CAPTION = ("Range = prediction ± the model's typical error. About 8 in 10 landings fall inside it "
+CAPTION = ("Range = prediction ± a margin set from the model's past errors. About 8 in 10 landings fall inside it "
            "(measured on days the model had not seen).")
 
 
