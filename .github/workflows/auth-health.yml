@@ -1,0 +1,41 @@
+name: Auth health
+
+# Weekly check that the skywatch-ci service principal can still log in to Databricks
+# (OAuth M2M: client id + secret, no user session). An expired or revoked secret makes the
+# staging deploy fail with "cannot configure default credentials" (seen 2026-12-26); this
+# job turns that into an email within a week, from GitHub, so no machine of the author's
+# has to be on. Read-only: it runs `current-user me` and changes nothing on Databricks.
+#
+# Uses the same `staging` environment secrets as deploy-staging.yml. A failed run makes
+# GitHub email the repo owner (default Actions failure notice).
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays 06:17 UTC
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+    steps:
+      - name: Install Databricks CLI
+        run: |
+          VERSION=$(curl -s https://api.github.com/repos/databricks/cli/releases/latest | grep -m1 '"tag_name"' | cut -d'"' -f4)
+          curl -fsSL -o databricks_cli.tar.gz "https://github.com/databricks/cli/releases/download/${VERSION}/databricks_cli_${VERSION#v}_linux_amd64.tar.gz"
+          tar -xzf databricks_cli.tar.gz
+          sudo mv databricks /usr/local/bin/databricks
+          databricks version
+
+      - name: Service principal can log in
+        run: |
+          if databricks current-user me -o json > /dev/null; then
+            echo "Databricks login for the service principal works."
+          else
+            echo "::error::The skywatch-ci login failed. The client secret is probably expired or revoked: create a new secret for the service principal and update the DATABRICKS_CLIENT_SECRET secret (environment staging)."
+            exit 1
+          fi
