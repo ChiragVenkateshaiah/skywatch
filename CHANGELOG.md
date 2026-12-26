@@ -25,6 +25,8 @@ README's "Origins" section cover it. This changelog starts the discipline at 1.0
   `scripts/agent_ml.py --dry-run`, `scripts/agent_ml_chance.py`, 28 adversarial cases. No live LLM yet.
 - Experiment specs: `folds.kind: holdout` (a fixed test set) and per-arm `train_days` (learning curves);
   refuses a pool that contains a held-out day.
+- Usable-day gate `src/lib/dq.py` + `scripts/day_quality.py` (≥ 16,500 training rows and ≥ 95 % confirmed
+  touchdowns per day); on the 27 production days: 21 usable, 6 thin (the 180 s-cadence days).
 - `docs/DATA_SCALEUP_PLAN.md`: load the 2023-01 … 2024-05 monthly days, with usability rules written first.
 
 ### Fixed
