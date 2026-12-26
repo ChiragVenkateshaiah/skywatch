@@ -33,6 +33,8 @@ try:
     dbutils.widgets.text("min_predictions_for_performance", "20")
     dbutils.widgets.text("mae_regression_pct", "20.0")
     dbutils.widgets.text("freshness_stale_hours", "24")
+    dbutils.widgets.text("coverage_floor_pct", "70")     # docs/M3_WARNINGS_PLAN.md: alert below this
+    dbutils.widgets.text("min_coverage_rows", "200")     # fewer scored rows: insufficient_data
     STREAM = dbutils.widgets.get("stream_schema")
     READ_STREAM = dbutils.widgets.get("read_stream_schema").strip() or STREAM
     MODEL_NAME = dbutils.widgets.get("eta_model_name")
@@ -41,12 +43,15 @@ try:
     MIN_ROWS = int(dbutils.widgets.get("min_rows_for_drift"))
     MIN_PREDICTIONS = int(dbutils.widgets.get("min_predictions_for_performance"))
     MAE_REGRESSION_PCT = float(dbutils.widgets.get("mae_regression_pct"))
+    COVERAGE_FLOOR_PCT = int(dbutils.widgets.get("coverage_floor_pct"))
+    MIN_COVERAGE_ROWS = int(dbutils.widgets.get("min_coverage_rows"))
     FRESHNESS_STALE_HOURS = float(dbutils.widgets.get("freshness_stale_hours"))
 except Exception:
     STREAM, MODEL_NAME, APT_ICAO = "skywatch.stream", "skywatch.ml.eta_touchdown", "KATL"
     READ_STREAM = STREAM
     DRIFT_WINDOW_DAYS, MIN_ROWS, MIN_PREDICTIONS = 7, 200, 20
     MAE_REGRESSION_PCT, FRESHNESS_STALE_HOURS = 20.0, 24.0
+    COVERAGE_FLOOR_PCT, MIN_COVERAGE_ROWS = 70, 200
 
 CATALOG = STREAM.split(".")[0]
 HEALTH_TABLE = f"{CATALOG}.ml.model_health"
@@ -60,10 +65,11 @@ print(f"monitoring {MODEL_NAME} | drift window {DRIFT_WINDOW_DAYS}d | writing to
 
 # COMMAND ----------
 import datetime as dt
-import math
 
 import mlflow
 from mlflow import MlflowClient
+
+from lib import monitor_rules as mr
 
 mlflow.set_registry_uri("databricks-uc")
 client = MlflowClient()
@@ -90,7 +96,7 @@ rows = []  # each: {checked_at, check_type, metric_name, value, severity, detail
 # MAGIC exists to say "insufficient data" instead of confidently reporting noise as drift.
 
 # COMMAND ----------
-from lib.drift import psi, psi_severity
+from lib.drift import psi
 
 cutoff = (now - dt.timedelta(days=DRIFT_WINDOW_DAYS)).date().isoformat()
 
@@ -116,20 +122,17 @@ comparison_pdf = spark.sql(f"""
 DRIFT_FEATURES = [f for f in ETA_FEATURES if f != "phase"]  # phase is categorical, skip for PSI
 
 if len(reference_pdf) < MIN_ROWS or len(comparison_pdf) < MIN_ROWS:
-    print(f"skipping drift — reference {len(reference_pdf)} rows, comparison {len(comparison_pdf)} "
-          f"rows (need >= {MIN_ROWS} each)")
+    _why = (f"reference {len(reference_pdf)} rows, comparison {len(comparison_pdf)} rows "
+            f"(need >= {MIN_ROWS} each)")
+    print(f"skipping drift — {_why}")
+    rows.append(mr.skip_row(now, "feature_drift", "all_features", _why))   # B3: a skip is a row, not silence
 else:
     for feat in DRIFT_FEATURES:
         value = psi(
             reference_pdf[feat].astype(float).to_numpy(),
             comparison_pdf[feat].astype(float).to_numpy(),
         )
-        severity = psi_severity(value)
-        rows.append({
-            "checked_at": now, "check_type": "feature_drift", "metric_name": feat,
-            "value": value, "severity": severity,
-            "detail": f"PSI {value:.3f} ({len(reference_pdf)} ref rows, {len(comparison_pdf)} live rows)",
-        })
+        rows.append(mr.drift_row(now, feat, value, len(reference_pdf), len(comparison_pdf)))
     n_flagged = sum(1 for r in rows if r["severity"] == "significant")
     print(f"drift: {len(DRIFT_FEATURES)} features checked, {n_flagged} significant")
 
@@ -144,23 +147,13 @@ if champion_version:
         WHERE model_version = {champion_version} AND scored_at >= '{cutoff}'
     """).first()
 
-    if perf["n"] and perf["n"] >= MIN_PREDICTIONS and not math.isnan(champion_test_mae):
-        rolling_mae = float(perf["rolling_mae"])
-        regression_pct = 100 * (rolling_mae - champion_test_mae) / champion_test_mae
-        severity = "significant" if regression_pct > MAE_REGRESSION_PCT else "none"
-        rows.append({
-            "checked_at": now, "check_type": "performance", "metric_name": "rolling_mae_min",
-            "value": rolling_mae, "severity": severity,
-            "detail": f"rolling MAE {rolling_mae:.3f} vs registered {champion_test_mae:.3f} "
-                      f"({regression_pct:+.1f}%, n={perf['n']}, last {DRIFT_WINDOW_DAYS}d)",
-        })
-        print(f"performance: rolling MAE {rolling_mae:.3f} vs {champion_test_mae:.3f} "
-              f"({regression_pct:+.1f}%) — {severity}")
-    else:
-        print(f"performance: {perf['n'] or 0} matched predictions for v{champion_version} in "
-              f"the last {DRIFT_WINDOW_DAYS}d (need >= {MIN_PREDICTIONS}) — insufficient data")
+    rows.append(mr.performance_row(
+        now, None if perf["rolling_mae"] is None else float(perf["rolling_mae"]), champion_test_mae,
+        int(perf["n"] or 0), MIN_PREDICTIONS, MAE_REGRESSION_PCT, DRIFT_WINDOW_DAYS))
+    print("performance:", rows[-1]["severity"], "-", rows[-1]["detail"])
 else:
     print("performance: skipped, no @champion")
+    rows.append(mr.skip_row(now, "performance", "rolling_mae_min", "no @champion registered"))
 
 # COMMAND ----------
 # MAGIC %md ## 4. Freshness / volume
@@ -199,27 +192,61 @@ if fresh["latest"] is not None:
     })
     print(f"freshness: latest report {hours_since:.1f}h ago")
 
-if len(daily_counts) >= 3:
-    median_n = float(daily_counts["n"].median())
-    today_n = today["n_today"] or 0
-    low_volume = median_n > 0 and today_n < 0.2 * median_n
-    rows.append({
-        "checked_at": now, "check_type": "volume", "metric_name": "reports_today",
-        "value": float(today_n), "severity": "significant" if low_volume else "none",
-        "detail": f"{today_n} reports today vs 7-day median {median_n:.0f}",
-    })
-    print(f"volume: {today_n} reports today vs 7-day median {median_n:.0f}")
+# B3: compare with the part of the day that has passed (the 00:00 run used to say "low volume" every day)
+_vol = mr.volume_row(now, int(today["n_today"] or 0),
+                     float(daily_counts["n"].median()) if len(daily_counts) else None,
+                     len(daily_counts), mr.day_fraction(now))
+rows.append(_vol)
+print("volume:", _vol["severity"], "-", _vol["detail"])
+
+# COMMAND ----------
+# MAGIC %md ## 4b. Coverage of the shown range (docs/M3_WARNINGS_PLAN.md)
+# MAGIC Live: share of `predictions_scored` rows of the champion, in the drift window, whose true time fell inside the
+# MAGIC range that was shown (`covered`). Replay: the check coverage that `calibrate_interval` stored for the
+# MAGIC champion on days it had not seen. Alert: live coverage below the floor with enough rows. Below
+# MAGIC `min_coverage_rows` the row says `insufficient_data`, never "OK".
+
+# COMMAND ----------
+if champion_version:
+    cov = spark.sql(f"""
+        SELECT to_date(scored_at) AS d, sum(CASE WHEN covered THEN 1 ELSE 0 END) AS n_cov, count(*) AS n
+        FROM {STREAM}.predictions_scored
+        WHERE model_version = {champion_version} AND scored_at >= '{cutoff}' AND covered IS NOT NULL
+        GROUP BY 1
+    """).collect()
+    rows += mr.coverage_rows(now, [(str(r["d"]), int(r["n_cov"]), int(r["n"])) for r in cov],
+                             COVERAGE_FLOOR_PCT, MIN_COVERAGE_ROWS)
+    try:
+        stored = spark.sql(
+            f"SELECT check_coverage FROM {CATALOG}.ml.eta_interval WHERE model_version = {champion_version}"
+        ).collect()
+        stored_cov = float(stored[0]["check_coverage"]) if len(stored) == 1 else None
+    except Exception:  # noqa: BLE001 — no eta_interval table (e.g. a catalog without ranges)
+        stored_cov = None
+    rows.append(mr.replay_coverage_row(now, stored_cov, champion_version, COVERAGE_FLOOR_PCT))
+    for r in rows:
+        if r["check_type"] == "coverage" and not r["metric_name"].startswith("coverage_day"):
+            print("coverage:", r["metric_name"], r["severity"], "-", r["detail"])
 else:
-    print(f"volume: only {len(daily_counts)} prior days with data — skipping median comparison")
+    rows.append(mr.skip_row(now, "coverage", "coverage_live", "no @champion registered"))
+    print("coverage: skipped, no @champion")
 
 # COMMAND ----------
 # MAGIC %md ## 5. Write to `model_health`
 
 # COMMAND ----------
-import pandas as pd
+from pyspark.sql.types import DoubleType, StringType, StructField, StructType, TimestampType
+
+HEALTH_SCHEMA = StructType([
+    StructField("checked_at", TimestampType()), StructField("check_type", StringType()),
+    StructField("metric_name", StringType()), StructField("value", DoubleType()),
+    StructField("severity", StringType()), StructField("detail", StringType()),
+])
 
 if rows:
-    out = spark.createDataFrame(pd.DataFrame(rows))
+    # value is None on skipped checks: give Spark the types instead of letting it guess from one row
+    out = spark.createDataFrame(
+        [tuple(r[f.name] for f in HEALTH_SCHEMA.fields) for r in rows], schema=HEALTH_SCHEMA)
     (out.write.mode("append").option("mergeSchema", "true").saveAsTable(HEALTH_TABLE))
     n_significant = sum(1 for r in rows if r["severity"] == "significant")
     print(f"\nwrote {len(rows)} health rows to {HEALTH_TABLE} ({n_significant} significant)")
