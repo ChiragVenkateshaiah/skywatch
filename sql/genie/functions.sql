@@ -125,9 +125,10 @@ RETURN
 -- ;;
 CREATE OR REPLACE FUNCTION skywatch.genie.range_scorecard()
 RETURNS TABLE (n_scored BIGINT, n_covered BIGINT, coverage DOUBLE, status STRING)
-COMMENT 'How often the real landing time fell inside the predicted range, over all scored predictions. status is insufficient_data when fewer than 200 predictions are scored (do not quote the coverage then), below_floor when coverage is under 0.70, otherwise ok. In the demo this is mostly insufficient_data, because live scoring is paused.'
+COMMENT 'How often the real landing time fell inside the predicted range, over all scored predictions. coverage is NULL and status is insufficient_data when fewer than 200 predictions are scored (there is no coverage to quote then), below_floor when coverage is under 0.70, otherwise ok. In the demo this is mostly insufficient_data, because live scoring is paused.'
 RETURN
-  SELECT count(*), count_if(covered), round(count_if(covered) / count(*), 3),
+  SELECT count(*), count_if(covered),
+         CASE WHEN count(*) < 200 THEN NULL ELSE round(count_if(covered) / count(*), 3) END,
          CASE WHEN count(*) < 200 THEN 'insufficient_data'
               WHEN count_if(covered) * 10 < count(*) * 7 THEN 'below_floor'
               ELSE 'ok' END

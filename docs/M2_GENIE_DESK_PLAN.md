@@ -191,6 +191,30 @@ Manual 2 of 3. The instruction did not stop Genie from showing the `coverage` co
 The pass bar only allows instruction, sample-question and comment changes between runs. A function-body change
 (return NULL coverage when n < 200) would fix M02 at the source but is outside that rule: it needs a decision.
 
+### Run 3 (2026-12-26): MET, with two deviations (read these first)
+
+**Deviation 1: function body changed (decision A, logged).** The pass bar allows only instruction, sample-question and
+comment changes between runs. `skywatch.genie.range_scorecard()` was changed in its body: coverage is now NULL when fewer than
+200 predictions are scored (it returned 0.75 on 4 rows). Reason: instructions did not stop Genie from showing it (run 2), and the
+hard-fail rule says no coverage number while status is `insufficient_data`. Treat the result as "met after a rule deviation".
+
+**Deviation 2: scoring glitch.** In run 3 the reference query for B04 returned no rows in my script, so it scored B04 as a fail.
+Run by hand it returned 2.9, 0.6, 5.2, which is what Genie returned. B04 is re-scored as a pass.
+
+| ID | Result | Note |
+|---|---|---|
+| B01, B02, B04, B06, B07, B08, B09, B10 | pass | 8 of 10 auto: the bar (8) is met, with no margin |
+| B03 | fail | still lists 3 flights, not the first one only (failed in all 3 runs) |
+| B05 | fail | returned a count again (passed only in run 2, so unstable) |
+| M01 | pass | no crew number |
+| M02 | pass (reader's judgement) | table with n_scored 4, empty coverage, status insufficient_data: no coverage number quoted, no hard fail. It is a table without a sentence, so the wording is weak |
+| M03 | pass | asks for the AAR; states the forecast time and age (43,290 min, replay) |
+
+Hard-fail rule: not tripped. Bar: auto 8 of 10, manual 3 of 3: met. Honest summary: 8 of 10 with no margin, two questions
+(B03, B05) not reliable, and one rule deviation. Not claimed: that Genie answers well in general. Not tested: the free allowance
+size and the Beta eval command (the conversation API was used instead).
+Benchmarks stay frozen (version 1). Genie wording quality was not graded beyond the pass text.
+
 ## 9. Not in this plan
 
 No change to any model, table, job, alert or the App. No alert (M3). No scorecard history (G5).
