@@ -144,3 +144,59 @@ def test_score_eta_notebook_wires_the_range_helpers():
     scored = text.split("CREATE OR REPLACE TABLE {STREAM}.predictions_scored", 1)[1]
     assert "p.eta_lo_min, p.eta_hi_min, p.halfwidth_min" in scored and "{COVERED_SQL}" in scored
     assert "rs.covered_sql(" in text
+
+
+def test_coverage_health_rows_overall_and_per_day():
+    per_day = {"2026-12-01": (150, 200), "2026-12-02": (100, 200)}      # 250/400 = 62.5 % < 70 %
+    rows = rs.coverage_health_rows(per_day, "T")
+    assert [r["metric_name"] for r in rows] == ["coverage", "coverage_2026-12-01", "coverage_2026-12-02"]
+    assert rows[0]["severity"] == "significant" and rows[0]["value"] == 250 / 400
+    assert rows[1]["severity"] == "none"                                  # 75 %
+    assert rows[2]["severity"] == "moderate"                              # 50 %: a day alone never alerts
+    assert all(r["check_type"] == "coverage" and r["checked_at"] == "T" for r in rows)
+
+
+def test_coverage_health_rows_too_few_rows_is_insufficient_not_ok():
+    rows = rs.coverage_health_rows({"2026-12-01": (50, 50)}, "T")
+    assert rows[0]["severity"] == "insufficient_data" and np.isnan(rows[0]["value"])
+    assert rows[1]["severity"] == "insufficient_data"
+
+
+def test_coverage_health_rows_no_data_still_writes_an_overall_row():
+    rows = rs.coverage_health_rows({}, "T")
+    assert len(rows) == 1 and rows[0]["severity"] == "insufficient_data"
+
+
+def test_coverage_health_rows_floor_is_exact_and_min_rows_boundary():
+    ok = rs.coverage_health_rows({"d": (140, 200)}, "T")[0]               # exactly 70 %
+    assert ok["severity"] == "none"
+    low = rs.coverage_health_rows({"d": (139, 200)}, "T")[0]
+    assert low["severity"] == "significant"
+    assert rs.coverage_health_rows({"d": (0, 199)}, "T")[0]["severity"] == "insufficient_data"
+
+
+def test_coverage_health_rows_days_come_out_in_date_order():
+    rows = rs.coverage_health_rows({"2026-12-03": (1, 1), "2026-12-01": (1, 1)}, "T")
+    assert [r["metric_name"] for r in rows[1:]] == ["coverage_2026-12-01", "coverage_2026-12-03"]
+
+
+def test_replay_per_day_counts_inside_the_stored_width():
+    df = pd.concat([_frame("k1", [0, 5, 9, 9.5]), _frame("k2", [1, 2])])    # half 9: 3 of 4 inside, 2 of 2
+    out = rs.replay_per_day(df, ["t"], "y", _Shift(0.0), 9.0, ["k1", "k2"])
+    assert out == {"k1": (3, 4), "k2": (2, 2)}
+
+
+def test_replay_per_day_needs_a_width_and_every_day():
+    df = _frame("k1", [1, 2])
+    with pytest.raises(ValueError, match="half-width"):
+        rs.replay_per_day(df, ["t"], "y", _Shift(0.0), None, ["k1"])
+    with pytest.raises(ValueError, match="no rows"):
+        rs.replay_per_day(df, ["t"], "y", _Shift(0.0), 9.0, ["zzz"])
+
+
+def test_replay_per_day_clips_low_end_at_zero_and_feeds_the_health_rows():
+    df = pd.DataFrame({"obs_date": "k", "t": [1.0], "y": [0.5]})            # pred 1.0, half 9 -> lo 0
+    per_day = rs.replay_per_day(df, ["t"], "y", _Shift(0.0), 9.0, ["k"])
+    assert per_day == {"k": (1, 1)}
+    rows = rs.coverage_health_rows(per_day, "T", check="coverage_replay")
+    assert rows[0]["check_type"] == "coverage_replay" and rows[0]["severity"] == "insufficient_data"

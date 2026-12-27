@@ -212,3 +212,25 @@ Next: step 4, show the range in the App, the briefing and the chat tools.
   separate decision.
 - Needs before the user sees it: deploy the bundle (App code, `brief_ops`), start the App, one briefing run; the briefing
   prompt changed, so one `scripts/eval_briefing.py` run is advised.
+
+### Step 5, live coverage check (2026-12-27): built and tested, not deployed or run
+- `lib/range_ship.coverage_health_rows(per_day, now)`: one overall `coverage` row (the one an alert reads) and one
+  `coverage_<day>` row per day. Overall < 70 % with n >= 200 is `significant`; fewer rows is `insufficient_data`
+  (value NaN, never "none"). A day alone is never `significant`: a low day reads `moderate`.
+- `monitor.py` section 3b reads `predictions_scored.covered` (NULL rows left out) for the champion in the drift window
+  and appends the rows; a table without a `covered` column is skipped with a message. Widget `min_rows_for_coverage` (200).
+- Tests: 5 new in `tests/test_range_ship.py` (22 pass). Mutation checks: 3 breakages, all caught (one needed a new
+  test for date order).
+- Still open: D3's **replay check** (score the champion on the newest unseen days, same coverage rule) and chat tools
+  (part B, gated by a new 44-question golden run). Nothing deployed.
+
+### Step 5b, replay coverage check (2026-12-27): built and tested, not deployed or run
+- `lib/range_ship.replay_per_day`: for each unseen day, counts true times inside the range the stored width gives (same
+  rule and 0-clip as `calibrate`); no width or a day with no rows is an error. Its output feeds `coverage_health_rows`.
+- `src/replay_coverage.py` + job `skywatch_replay_coverage` (on demand, `write=false` by default): reads the width for
+  exactly the champion's version from `eta_interval`, takes the newest 3 usable unseen days (stops if the version saw
+  any), and appends `check_type = coverage_replay` rows to `model_health`, details prefixed "REPLAY".
+- Tests: 3 new (25 in `test_range_ship.py`); full suite 384 passed. Also fixed the stale test
+  `test_existing_specs_load_with_no_arm_pools` (the learning-curve spec has per-arm pools on purpose; `m1_intervals.yml`
+  has no arms). `ruff` clean.
+- Next: review, deploy, `skywatch_replay_coverage` print-only, then `write=true`. Chat tools (part B) still need a golden run.

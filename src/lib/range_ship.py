@@ -124,3 +124,44 @@ def covered_sql(error_col: str = "error_min", half_col: str = "halfwidth_min") -
     shown; no width shown (NULL, or NaN, which Spark would call larger than every error) gives NULL,
     never true and never false."""
     return f"CASE WHEN {half_col} IS NULL OR isnan({half_col}) THEN NULL ELSE abs({error_col}) <= {half_col} END"
+
+
+def coverage_health_rows(per_day: dict, now, *, floor_pct: int = COVERAGE_FLOOR_PCT,
+                         min_rows: int = MIN_COVERAGE_ROWS, check: str = "coverage") -> list[dict]:
+    """`model_health` rows for the range check (plan §3.5). `per_day` maps day -> (n_covered, n) over scored rows
+    that were shown with a range. One overall row decides the alert; one row per day makes a bad day visible.
+    A day alone is never `significant` (a short day would false-alarm): a low day reads `moderate`, a day with
+    fewer than `min_rows` rows reads `insufficient_data`. Too few rows overall is `insufficient_data`, never "none".
+    `value` is NaN, not None, when there is no reading (a pandas column of only None breaks Spark inference)."""
+    def row(metric, c, n, severity, value, detail):
+        return {"checked_at": now, "check_type": check, "metric_name": metric,
+                "value": float("nan") if value is None else float(value), "severity": severity, "detail": detail}
+
+    tot_c = sum(c for c, _ in per_day.values())
+    tot_n = sum(n for _, n in per_day.values())
+    o = coverage_row(tot_c, tot_n, floor_pct, min_rows)
+    rows = [row("coverage", tot_c, tot_n, o["severity"], o["value"], o["detail"])]
+    for day in sorted(per_day):
+        c, n = per_day[day]
+        d = coverage_row(c, n, floor_pct, min_rows)
+        sev = {"significant": "moderate"}.get(d["severity"], d["severity"])
+        rows.append(row(f"coverage_{day}", c, n, sev, d["value"], d["detail"]))
+    return rows
+
+
+def replay_per_day(pdf, feats, target, model, half: float, check_days, *, day_col="obs_date") -> dict:
+    """Replay check (decision D3b): for each day the model never saw, how many true times fall inside the range the
+    stored width gives (same rule and same clip at 0 as `calibrate` and the live `covered` flag).
+    Returns {day: (n_covered, n)}, the input of `coverage_health_rows`. A day with no rows is an error, not a zero."""
+    if half is None:
+        raise ValueError("no stored half-width for this model version; run calibrate_interval first")
+    out = {}
+    for d in check_days:
+        x = pdf[pdf[day_col] == d]
+        if not len(x):
+            raise ValueError(f"no rows for day {d}")
+        p = np.asarray(model.predict(x[feats]), dtype=float)
+        y = x[target].to_numpy(dtype=float)
+        lo, hi = make_range(p, half)
+        out[str(d)] = (int(((y >= lo) & (y <= hi)).sum()), int(len(x)))
+    return out
