@@ -319,3 +319,54 @@ class TestSpans:
     def test_default_span_is_a_no_op(self):
         turn, _ = _run(_text_msg("I can answer questions about KATL arrivals."))
         assert turn.source == "llm"
+
+
+# ------------------------------------------------------------------------------- range (M1 range ship, part B)
+NEXT_RANGE = compact(["rank", "callsign", "eta_min", "eta_lo_min", "eta_hi_min", "touchdown_utc"],
+                     [["1", "DAL3100", "13.4", "11", "16", "14:57"]])
+
+
+def _exec_range(name, args):
+    return {"next_arrivals": NEXT_RANGE}[name]
+
+
+class TestRange:
+    def _turn(self, answer, *more):
+        llm = FakeLLM(_tool_msg(("next_arrivals", {"n": 1})), _text_msg(answer), *[_text_msg(m) for m in more])
+        return run_turn("When does the next one land?", llm=llm, execute=_exec_range, tools=TOOLS)
+
+    def test_range_numbers_from_the_tool_pass_the_check(self):
+        t = self._turn("DAL3100 lands in about 13.4 minutes, most likely between 11 and 16 minutes.")
+        assert t.source == "llm" and t.check.passed, t.check.reasons
+
+    def test_an_invented_range_is_caught(self):
+        bad = "DAL3100 lands in about 13.4 minutes, most likely between 9 and 18 minutes."
+        assert self._turn(bad, bad).source == "fallback"                    # no repair fixes it: plain tool rows instead
+        fixed = self._turn(bad, "DAL3100 lands in about 13.4 minutes, most likely between 11 and 16 minutes.")
+        assert fixed.repaired and fixed.source == "llm"
+
+    def test_prompt_tells_the_model_how_to_quote_the_range(self):
+        from lib import chat
+        assert "eta_lo_min" in chat.SYSTEM_PROMPT and "never state a percentage" in chat.SYSTEM_PROMPT
+        assert "make one up" in chat.SYSTEM_PROMPT                       # an empty range gives no range
+
+
+class TestRangeSql:
+    """chat_tools.sql is positional (SELECT order = RETURNS order), so a slip would shift every column."""
+    SQL = (ROOT / "src" / "chat_tools.sql").read_text() if (ROOT := __import__("pathlib").Path(__file__).resolve().parents[1]) else ""
+
+    def _fn(self, name):
+        start = self.SQL.index(f"FUNCTION skywatch.chat.{name}(")
+        return self.SQL[start:self.SQL.index("CREATE OR REPLACE FUNCTION", start + 10)]
+
+    def test_next_arrivals_and_aircraft_return_the_range_as_whole_minutes_after_eta(self):
+        for name in ("next_arrivals", "aircraft"):
+            body = self._fn(name)
+            returns = body[body.index("RETURNS TABLE"):body.index("COMMENT")]
+            assert "eta_min DOUBLE, eta_lo_min INT, eta_hi_min INT" in returns, name
+            assert "CAST(round(eta_lo_min, 0) AS INT), CAST(round(eta_hi_min, 0) AS INT)" in body, name
+            assert body.index("round(predicted_eta_min, 1)") < body.index("eta_lo_min, 0")   # same order as RETURNS
+            assert "empty there is no range" in body                                          # tool description says so
+
+    def test_other_tools_are_unchanged(self):
+        assert "eta_lo_min" not in self._fn("arrival_picture")

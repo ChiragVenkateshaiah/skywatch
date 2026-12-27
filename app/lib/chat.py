@@ -41,7 +41,7 @@ MAX_ROUNDS = 4          # tool rounds + the final answer, including one nudge / 
 MAX_WORDS = 160
 MAX_ROWS = 25
 RESULT_CHARS = 6000
-PROMPT_VERSION = "chat-v2.2.3"   # 2.1: live snapshot (roadmap OPT-1); 2.2: search_docs (CHAT-2); 2.2.2: + the question; 2.2.3: no citation needed with live evidence, citation case-insensitive, called tool names allowed
+PROMPT_VERSION = "chat-v2.3.0-draft"   # 2.1: live snapshot (roadmap OPT-1); 2.2: search_docs (CHAT-2); 2.2.2: + the question; 2.2.3: no citation needed with live evidence, citation case-insensitive, called tool names allowed
 
 SYSTEM_PROMPT = """You are SkyWatch, an arrival-management assistant for Atlanta airport (KATL).
 You answer questions about the live arrival picture and about SkyWatch's three models:
@@ -54,6 +54,9 @@ Rules:
 - Call tools only through the tool-calling interface. Never write a tool call as text.
 - Times are UTC; write them as HH:MM UTC, and dates as e.g. "12 October". Never paste raw timestamps.
 - The AAR (airport acceptance rate) is capacity, not a forecast.
+- An aircraft's predicted time can come with a range (eta_lo_min to eta_hi_min). Quote it as "about X to Y minutes"
+  using those two numbers as given, say it is a range and not a promise, and never state a percentage for it.
+  If the range is empty, give only the predicted minutes and do not make one up.
 - arrivals_seen_by_skywatch_today counts only landings SkyWatch observed; it is not the airport's total.
 - Do not state how old the data is; the app shows that under your answer.
 - Use ask_genie only for open questions about history or trends that the other tools cannot answer.

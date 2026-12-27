@@ -234,3 +234,16 @@ Next: step 4, show the range in the App, the briefing and the chat tools.
   `test_existing_specs_load_with_no_arm_pools` (the learning-curve spec has per-arm pools on purpose; `m1_intervals.yml`
   has no arms). `ruff` clean.
 - Next: review, deploy, `skywatch_replay_coverage` print-only, then `write=true`. Chat tools (part B) still need a golden run.
+
+### Step 4, part B (2026-12-27): chat tools show the range — built and tested, NOT shipped (needs the golden run)
+- `chat_tools.sql`: `next_arrivals` and `aircraft` return `eta_lo_min`, `eta_hi_min` (whole minutes, INT, right after
+  `eta_min`; NULL when the row was scored without a range). The tool descriptions say the range is about 8 in 10, never
+  certain, and that an empty range means "give only eta_min".
+- `lib/chat.py` (App copy synced): one prompt rule (quote "about X to Y minutes" from the two numbers, no percentage, never
+  make up an empty range). `PROMPT_VERSION = "chat-v2.3.0-draft"`: **the "-draft" suffix comes off only after the run below.**
+- Golden set: 2 new items (`rng-01`, `rng-02`), 46 total.
+- Tests: 7 new in `tests/test_chat.py` (range numbers pass the grounding check, an invented range is repaired or falls back,
+  the prompt rule, the SQL column order). Mutation checks: 3 breakages, all caught. Full suite 389 passed.
+- Gate before this ships: apply `chat_tools.sql` (`skywatch_chat_setup`), then `scripts/eval_chat.py` full run x3 on the 46
+  items. Bar to write down before running: no drop below the 43/44 of `chat-v2.2.3`, and `rng-01`/`rng-02` pass in all 3 runs.
+  If it misses, revert the prompt rule and the SQL; the part A App and briefing work does not depend on it.
