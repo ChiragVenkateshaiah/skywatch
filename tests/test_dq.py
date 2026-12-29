@@ -209,3 +209,18 @@ def test_custom_share_is_rounded_not_truncated_in_integer_basis_points():
     # 0.57 * 10_000 is 5699.999...: truncating would let 56.99 % pass a 57 % bar.
     assert not dq.usable_day("d", 20_000, 10_000, 5_699, min_share=0.57).usable
     assert dq.usable_day("d", 20_000, 10_000, 5_700, min_share=0.57).usable
+
+
+def test_build_gold_writes_gold_day_quality_in_full_mode_only():
+    """The notebook cannot run offline (dbutils, Delta); check the wiring by reading it."""
+    import ast
+    src = (ROOT / "src" / "build_gold.py").read_text()
+    tree = ast.parse(src)
+    assert "gold_day_quality" in src and "dq.day_quality_dataframe(spark, S, " in src
+    ifs = [n for n in tree.body if isinstance(n, ast.If) and "CREATE OR REPLACE TABLE" in ast.get_source_segment(src, n)
+           and "gold_day_quality" in ast.get_source_segment(src, n)]
+    assert len(ifs) == 1 and ast.get_source_segment(src, ifs[0].test) == 'MODE == "full"'
+    assert "CREATE OR REPLACE TABLE {S}.gold_day_quality" in ast.get_source_segment(src, ifs[0])
+    # additive: no existing gold table reads it
+    others = src.replace(ast.get_source_segment(src, ifs[0]), "")
+    assert "FROM {S}.gold_day_quality" not in others and "JOIN {S}.gold_day_quality" not in others
