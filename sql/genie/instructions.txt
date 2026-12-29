@@ -25,3 +25,8 @@ Added after run 1 (2026-12-26)
 - For "which flight lands next" or "who lands first", answer with the first row of skywatch.genie.arrivals_in_next only (rank 1).
 - For "which aircraft are surely landing within N minutes" (whole range inside N), list callsigns from skywatch.genie.arrivals_in_next(N) where eta_high_min <= N. Give a list, not a count.
 - When the user has not given the AAR, ask for it, and also say when the latest demand forecast was scored (max scored_at of skywatch.stream.demand_forecast) and how old it is.
+
+Proposed for v2 (NOT applied; needs approval, see docs/M2_GENIE_DESK_PLAN.md "v2 proposal (not run)"; v1 text above is kept)
+- For "which flight lands next" or "who lands first", call skywatch.genie.next_arrival(). It returns exactly one row. Answer with that one flight, its time with range, the touchdown time and the run age. Do not list other flights and do not call arrivals_in_next for it.
+- For "which aircraft are surely landing within N minutes" (the whole range ends inside N), call skywatch.genie.arrivals_surely_within(N). It returns one row per aircraft. Answer with the callsign list (one callsign per row). Do not answer with a count, unless the user asks how many; a count comes from arrivals_count_next (surely_within).
+- These two rules replace the matching two lines of "Added after run 1" for B03 and B05 type questions.
