@@ -84,7 +84,7 @@ If you ship a prediction, how do you tell users how wrong it can be, and what te
 6. **"Databricks field engineers":** `roadmap_fde.md` says "FDEs". I wrote it out. Confirm the wording is right for what was said. No person is named.
 7. **Newest-days coverage (0.77, 0.71)** comes from the PR #74 experiment, not from v9. v9's own three check days were 0.779, 0.705, 0.833, so I wrote the pooled 77.7 % only.
 8. **Merge order:** per M0, PRs #73 → #74 → #75 and the `feat/m1-range-ship` PR come first. The post says "shipped" only for the scoring job columns.
-9. **Length:** the body is about 650 words before the open points. Cut "What I would tell someone" if you want it shorter.
+9. **Length:** the body is about 770 words including headings and footer, a little over the 700 target. Cut "What I would tell someone doing this" to get under.
 10. **M2 and M3** are not claimed. The `feat/m2-genie-desk` and `feat/m3-warning` branches were not readable here, so the "next" line is a placeholder.
 
 ## Sources
