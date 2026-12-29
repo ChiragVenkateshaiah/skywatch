@@ -93,3 +93,15 @@ Not claimed until Gate C has data: that the rule works on real traffic. Gate B p
 ## 8. Not in this plan
 
 No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew or gate numbers. No other notification routes.
+
+## 9. Progress log
+
+**2026-12-29 (lane A, offline only; nothing run on the workspace, nothing deployed).**
+- Step 3 written, **not run**: `src/lib/warning_inputs.py` (`build_runs`, `build_actual_by_bin`; a bin with no data is absent, zero only for
+  declared `covered_days`), print-only notebook `src/m3_replay_report.py` and job `resources/skywatch.m3replayreport.job.yml` (on demand,
+  no schedule, `aar` has no default, `write=true` is refused). `databricks bundle validate -t dev`: OK. The notebook was never executed,
+  so its Spark/pandas conversion is untested against real tables.
+- Step 4 **drafted as text only**: `sql/m3/alert.sql`, marked NOT DEPLOYED; `tests/test_m3_alert_sql.py` pins its thresholds to
+  `lib/warning_rule.py`. The alert, the staleness `model_health` row, the cooldown/reminder behaviour and the AAR setting are **not built**.
+- Not done: Gate B, Gate C, any query of `demand_forecast` / `gold_touchdowns`, any decision D1 to D5.
+- Tests: 425 pass (new: 18 inputs, 4 alert SQL, 3 notebook/job); ruff clean.
