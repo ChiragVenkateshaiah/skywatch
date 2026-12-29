@@ -87,3 +87,38 @@ SELECT td.day, coalesce(tr.training_rows, 0) AS training_rows, td.touchdowns, td
 FROM td LEFT JOIN tr ON td.day = tr.day
 WHERE td.touchdowns >= {int(min_touchdowns)}
 ORDER BY td.day""".strip()
+
+
+QUALITY_COLUMNS = ["day", "training_rows", "touchdowns", "confirmed_touchdowns", "confirmed_share", "usable",
+                   "reasons", "min_training_rows", "min_confirmed_share"]
+QUALITY_DDL = ("day string, training_rows bigint, touchdowns bigint, confirmed_touchdowns bigint, "
+               "confirmed_share double, usable boolean, reasons string, min_training_rows int, "
+               "min_confirmed_share double")
+
+
+def day_quality_table(counts: pd.DataFrame, *, min_rows: int = MIN_TRAINING_ROWS,
+                      min_share: float = MIN_CONFIRMED_SHARE) -> pd.DataFrame:
+    """The rows of `gold_day_quality`. `counts` has columns day, training_rows, touchdowns, confirmed.
+    One row per day, sorted by day: the counts, `usable` (Python bool), `reasons` (every failed condition,
+    joined by "; ", None when usable) and the thresholds that were applied. The decision is
+    `usable_day()`; nothing here compares numbers itself."""
+    out = []
+    for r in counts.sort_values("day").itertuples(index=False):
+        q = usable_day(str(r.day), int(r.training_rows), int(r.touchdowns), int(r.confirmed),
+                       min_rows=min_rows, min_share=min_share)
+        out.append((q.day, q.training_rows, q.touchdowns, q.confirmed, q.confirmed_share, q.usable,
+                    "; ".join(q.reasons) or None, int(min_rows), float(min_share)))
+    return pd.DataFrame(out, columns=QUALITY_COLUMNS)
+
+
+def day_quality_dataframe(spark, schema: str, min_touchdowns: int = 20):
+    """Spark DataFrame for `gold_day_quality`: `day_counts_sql` (one small query), the rule in Python,
+    then back to Spark with an explicit schema. Days with fewer than `min_touchdowns` touchdowns are
+    left out (spill-over dates), the same cut as `gold_demand_15m`. `spark` is a SparkSession."""
+    counts = spark.sql(day_counts_sql(schema, min_touchdowns)).toPandas()
+    table = day_quality_table(counts)
+    rows = [(r.day, r.training_rows, r.touchdowns, r.confirmed_touchdowns,
+             None if pd.isna(r.confirmed_share) else float(r.confirmed_share),
+             bool(r.usable), r.reasons, r.min_training_rows, r.min_confirmed_share)
+            for r in table.itertuples(index=False)]
+    return spark.createDataFrame(rows, QUALITY_DDL)

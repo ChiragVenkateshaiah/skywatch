@@ -91,3 +91,121 @@ def test_the_sql_uses_the_same_row_filters_as_the_experiment_runner():
     for needle in ("BETWEEN 0.5 AND 40", "gs_kt > 60", "touchdown_confidence = 'confirmed'",
                    "skywatch.stream.gold_touchdowns", "dist_to_apt_nm IS NOT NULL", "alt_ft IS NOT NULL"):
         assert needle in sql
+
+
+# ---- day_quality_table: the row written to gold_day_quality (backlog B6) ---------------------------
+
+COLS = ["day", "training_rows", "touchdowns", "confirmed_touchdowns", "confirmed_share", "usable", "reasons",
+        "min_training_rows", "min_confirmed_share"]
+
+
+def _table(*rows):
+    return dq.day_quality_table(pd.DataFrame(rows, columns=["day", "training_rows", "touchdowns", "confirmed"]))
+
+
+def test_table_has_the_documented_columns_and_python_bools():
+    t = _table(("2024-06-01", 25591, 1125, 1119))
+    assert list(t.columns) == COLS
+    r = t.iloc[0]
+    assert bool(r.usable) is True and r.reasons is None
+    assert (r.confirmed_touchdowns, r.min_training_rows, r.min_confirmed_share) == (1119, 16_500, 0.95)
+    assert r.confirmed_share == pytest.approx(1119 / 1125)
+
+
+@pytest.mark.parametrize("rows,td,conf,usable", [
+    (16_500, 1000, 1000, True),     # exactly the row floor
+    (16_499, 1000, 1000, False),    # one row under
+    (20_000, 1000, 950, True),      # exactly 95 %
+    (20_000, 1000, 949, False),     # one touchdown under 95 %
+    (20_000, 20, 19, True),         # 95 % on a small count
+    (20_000, 20, 18, False),
+    (16_500, 1000, 950, True),      # both limits exactly
+    (16_499, 1000, 949, False),     # both just missed
+])
+def test_table_boundaries(rows, td, conf, usable):
+    assert bool(_table(("d", rows, td, conf)).iloc[0].usable) is usable
+
+
+def test_table_names_every_failed_condition_and_none_when_usable():
+    both = _table(("d", 16_499, 1000, 949)).iloc[0]
+    assert bool(both.usable) is False and both.reasons.count(";") == 1
+    assert "16,499 training rows" in both.reasons and "94.9%" in both.reasons
+    assert _table(("d", 16_499, 1000, 1000)).iloc[0].reasons.startswith("16,499 training rows")
+    assert "94.9%" in _table(("d", 20_000, 1000, 949)).iloc[0].reasons
+
+
+def test_table_day_without_touchdowns_is_thin_with_null_share():
+    r = _table(("d", 20_000, 0, 0)).iloc[0]
+    assert bool(r.usable) is False and r.reasons == "no touchdowns" and pd.isna(r.confirmed_share)
+
+
+def test_table_matches_usable_day_on_the_real_days_and_sorts_by_day():
+    t = _table(*reversed(REAL))
+    assert list(t.day) == sorted(d for d, *_ in REAL)
+    assert int(t.usable.sum()) == 21 and int((~t.usable.astype(bool)).sum()) == 6
+
+
+def test_table_rejects_impossible_counts():
+    with pytest.raises(ValueError):
+        _table(("d", 20_000, 10, 11))
+    with pytest.raises(ValueError):
+        _table(("d", -1, 10, 10))
+
+
+def test_table_empty_input_gives_empty_frame_with_columns():
+    t = _table()
+    assert len(t) == 0 and list(t.columns) == COLS
+
+
+def test_table_custom_thresholds_are_recorded():
+    r = dq.day_quality_table(pd.DataFrame([("d", 100, 10, 9)], columns=["day", "training_rows", "touchdowns", "confirmed"]),
+                             min_rows=100, min_share=0.9).iloc[0]
+    assert bool(r.usable) is True and (r.min_training_rows, r.min_confirmed_share) == (100, 0.9)
+
+
+# ---- Spark: the SQL and the schema the build writes (local session, global temp views) --------------
+
+def _views(spark, tds, tracks):
+    spark.createDataFrame(tds, "seg_id string, touchdown_ts timestamp, touchdown_confidence string") \
+        .createOrReplaceGlobalTempView("gold_touchdowns")
+    spark.createDataFrame(tracks, "seg_id string, snapshot_ts timestamp, minutes_to_touchdown double, "
+                                  "dist_to_apt_nm double, alt_ft double, gs_kt double") \
+        .createOrReplaceGlobalTempView("gold_arrival_tracks")
+
+
+def test_spark_day_quality_dataframe(spark):
+    import datetime as dt
+    t = dt.datetime
+    tds = [("a", t(2024, 6, 1, 12), "confirmed"), ("b", t(2024, 6, 1, 13), "inferred"),
+           ("c", t(2024, 7, 1, 12), "confirmed")]
+    ok = (10.0, 1000.0, 120.0)
+    tracks = [("a", t(2024, 6, 1, 11), 5.0, *ok), ("a", t(2024, 6, 1, 11, 1), 4.0, *ok),
+              ("a", t(2024, 6, 1, 11, 2), 0.2, *ok),                      # too close to touchdown
+              ("a", t(2024, 6, 1, 11, 3), 3.0, 10.0, 1000.0, 50.0),       # too slow
+              ("b", t(2024, 6, 1, 12), 5.0, *ok),                          # inferred segment
+              ("c", t(2024, 7, 1, 11), 5.0, *ok)]
+    _views(spark, tds, tracks)
+    df = dq.day_quality_dataframe(spark, "global_temp", min_touchdowns=1)
+    assert df.schema.simpleString() == ("struct<day:string,training_rows:bigint,touchdowns:bigint,"
+                                        "confirmed_touchdowns:bigint,confirmed_share:double,usable:boolean,"
+                                        "reasons:string,min_training_rows:int,min_confirmed_share:double>")
+    rows = {r.day: r for r in df.collect()}
+    assert set(rows) == {"2024-06-01", "2024-07-01"}
+    j = rows["2024-06-01"]
+    assert (j.training_rows, j.touchdowns, j.confirmed_touchdowns) == (2, 2, 1)
+    assert j.usable is False and "2 training rows" in j.reasons and "50.0%" in j.reasons
+    assert rows["2024-07-01"].training_rows == 1
+
+
+def test_spark_min_touchdowns_drops_spill_over_days(spark):
+    import datetime as dt
+    _views(spark, [("a", dt.datetime(2024, 6, 1, 12), "confirmed")], [])
+    assert dq.day_quality_dataframe(spark, "global_temp", min_touchdowns=2).count() == 0
+    r = dq.day_quality_dataframe(spark, "global_temp", min_touchdowns=1).first()
+    assert r.training_rows == 0 and r.usable is False
+
+
+def test_custom_share_is_rounded_not_truncated_in_integer_basis_points():
+    # 0.57 * 10_000 is 5699.999...: truncating would let 56.99 % pass a 57 % bar.
+    assert not dq.usable_day("d", 20_000, 10_000, 5_699, min_share=0.57).usable
+    assert dq.usable_day("d", 20_000, 10_000, 5_700, min_share=0.57).usable
