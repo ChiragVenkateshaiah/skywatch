@@ -1,0 +1,95 @@
+# SkyWatch: M3, it warns me (alert on a forecast overload)
+
+Status: **groundwork, 2026-12-29. The rule and its judge are written as tested code. Nothing is deployed, scheduled or sent.**
+Milestone M3 of `docs/roadmap_fde.md`. Story: *a model predicts, an alert warns, Genie explains.*
+Written before any alert is turned on, as the roadmap requires.
+
+## 1. Goal
+
+Tell the arrivals supervisor, by email, that the Model 2 forecast shows more arrivals than the airport can take in the
+next hour, early enough to act, and count honestly how often that warning was wrong.
+
+**Design rule:** the models predict; the alert only compares the Model 2 forecast with a capacity the user gives.
+SkyWatch has **no gate or crew data**: the alert never states a crew or gate number, and says "the forecast is above
+capacity", not "you need more crew".
+
+## 2. Facts (from `docs/M2_GENIE_DESK_PLAN.md` §2 and `docs/M1_CHECKS.md`; not re-checked today, the workspace was refusing runs)
+
+1. An SQL Alert **can email on Free Edition**: tested 2026-12-26 with a `SELECT 1` alert created by
+   `databricks alerts-v2 create-alert`; it reached TRIGGERED and the mail arrived (M1 finding B2).
+2. `skywatch.stream.demand_forecast` (Model 2) is **appended** to by `score_demand.py`: columns `bin_start_ts, horizon_step,
+   arrivals_so_far, predicted_q10/q50/q90/mean, scored_at`. Today it holds **one run** (12 bins, 2026-11-27 replay, first-hour
+   total 8.0). There is no history to judge a rule against yet.
+3. The AAR (landings per hour the airport can take) is **not known**. `chat_tools.sql` uses 90 for KATL; that is
+   unverified. At 90 per hour the capacity per 15-minute bin is 22.5, and the one forecast run in the table is far below it.
+4. `skywatch.genie.capacity_risk_summary` (M2 branch) calls the next hour `OVER` when **any one** bin is over capacity or the
+   hourly sum is over the AAR. The alert below is **stricter on purpose** (2 bins), to cut false alarms. The two must not be
+   confused: Genie says "heavy", the alert says "warn".
+5. Actual arrivals per 15-minute bin can come from `skywatch.stream.gold_touchdowns` (confirmed touchdowns). Not yet queried.
+
+## 3. The rule (frozen before any run) — `src/lib/warning_rule.py`
+
+Capacity per bin = AAR / 4. Look at the **first 4 bins** (one hour) of the **latest** forecast run.
+
+| State | When | Notifies? |
+|---|---|---|
+| `warn` | at least **2** of the 4 bins have `predicted_mean` **strictly greater** than capacity | **yes** |
+| `watch` | some bin has `predicted_mean` or `predicted_q90` above capacity, but fewer than 2 are over | no (shown only) |
+| `ok` | no bin in the window has even `predicted_q90` above capacity | no |
+| `stale` | the latest run is **older than 30 minutes** | no, and **never shown as ok** |
+| `no_forecast` | no run or no bins | no |
+
+**Sending:** a message goes out when a warning **starts** (the previous state was not `warn`), and as a reminder **every 30
+minutes** while it stays on. Nothing else sends. A warning after a `stale` gap sends again.
+
+Decision D2 values, fixed now: window 4 bins, min 2 bins, max age 30 min, cooldown 30 min. They are arguments in code, so a later
+change is a new, logged version of this plan, not an edit after the first run.
+
+## 4. How false alarms are judged — `judge()` and `replay()`
+
+For each message, its **window** is the 4 bins it looked at.
+
+- **True:** at least one window bin that starts **after** the message really had more arrivals than capacity (strictly greater).
+- **False:** every later window bin has a count and none was over.
+- **Unjudged:** a later window bin has no count (data gap). Unjudged messages are reported, never counted as true or false.
+- An **overload bin** (actual > capacity) is **caught** if some message sent before it had that bin in its window, else **missed**.
+- Reported: `precision = true / (true + false)`, `recall = caught / overloads`, `false per day`, each `None` when its
+  denominator is 0 (no ratio is invented).
+
+A warning that arrives after the overload began does not count for that bin.
+
+## 5. Pass bar (fixed before the first run)
+
+| Gate | What | Bar |
+|---|---|---|
+| A. Offline | `tests/test_warning_rule.py` (23 tests; 12 deliberate breakages of the rule: 10 were caught at once, 2 survived until two tests were added, now all 12 are caught) | all pass |
+| B. Replayed overload on the workspace | one injected overload (forecast rows written to a **separate test table**, labelled REPLAY, never into `demand_forecast`), AAR chosen so it crosses capacity | an email **arrives**; exactly the notifications the replay in the test file predicts (one at the start, reminders only after 30 min); a quiet replay sends **nothing** |
+| C. Real history | precision, recall, false per day, with n, once at least **7 days** of forecast runs with actual counts exist | **report only**: there is no honest threshold before seeing n; fewer than 7 days is written as `insufficient data` |
+
+Not claimed until Gate C has data: that the rule works on real traffic. Gate B proves the plumbing, not the rule's value.
+
+## 6. Steps and what each changes
+
+| # | Step | Changes workspace? |
+|---|---|---|
+| 1 | Review this plan; decisions D1 to D4 below | No |
+| 2 | Pure rule, judge and replay as tested code (**done**) | No |
+| 3 | A small job or script that builds the `runs` and `actual_by_bin` inputs from `demand_forecast` and `gold_touchdowns` and prints the judged result (print-only) | No (reads) |
+| 4 | The alert's SQL: count bins with `predicted_mean > :aar/4` among `horizon_step < 4` on the latest run, and the run age; `warn` when count >= 2 and age <= 30 min. Plus a separate **staleness** check row in `model_health` | **Yes** (new alert, new check) |
+| 5 | Gate B: replay table, one run, one email | **Yes** (test table, alert run, one email) |
+| 6 | Turn on a schedule (see D4) only after Gate B passes | **Yes** (compute quota) |
+| 7 | Write results, including misses. Article | No |
+
+## 7. Decisions needed from you
+
+- **D1. The AAR.** Real AAR is unknown (90 is unverified). Proposal: the alert reads it from one named setting you give; the replay uses a
+  lowered AAR, labelled as a replay. Which number for the real alert?
+- **D2. Rule values** (4 bins, 2 over, 30 min stale, 30 min cooldown): accept, or change them **before** any run?
+- **D3. Route:** email to the workspace user only (verified). Other destinations are not checked.
+- **D4. Schedule:** an alert evaluating every N minutes keeps a warehouse running and uses Free Edition quota. Proposal: no schedule until Gate B
+  passes, then only during demo windows. Is that acceptable?
+- **D5.** Should "watch" ever notify? Proposal: no (it would double the messages).
+
+## 8. Not in this plan
+
+No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew or gate numbers. No other notification routes.
