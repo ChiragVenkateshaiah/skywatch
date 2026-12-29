@@ -173,7 +173,7 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
   The thresholds are imported from `lib/dq.py`, not copied; the comparisons stay the integer ones in `usable_day()`.
 - **Additive.** No existing gold table or column changed, nothing reads the new table, and no model's
   training set changed. `resources/skywatch.gold.job.yml` is unchanged (same notebook, same parameters).
-- **Tests.** 29 -> 40 tests in `tests/test_dq.py` (409 in the suite, ruff clean): boundaries (16,500 / 16,499 rows,
+- **Tests.** `tests/test_dq.py` 17 -> 31 test cases (409 in the suite, ruff clean): boundaries (16,500 / 16,499 rows,
   exactly 95 % / one under, both at once, 19/20 and 18/20), reasons, no touchdowns, impossible counts, empty
   input, 2 local Spark tests of the SQL and the output schema (global temp views), and a wiring check of the notebook.
   Mutation check, 22 breakages of `lib/dq.py` (each comparison and threshold, both SQL filters, the table
