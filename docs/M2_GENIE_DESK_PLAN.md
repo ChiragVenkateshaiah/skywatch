@@ -218,3 +218,41 @@ Benchmarks stay frozen (version 1). Genie wording quality was not graded beyond 
 ## 9. Not in this plan
 
 No change to any model, table, job, alert or the App. No alert (M3). No scorecard history (G5).
+
+## 10. v2 proposal (not run), 2026-12-29
+
+Status: **draft, offline only. Nothing in the workspace was changed, no Genie question was asked, no job ran.**
+Branch `feat/m2-benchmarks-v2`. Version 1 (`sql/genie/benchmarks.json`) stays frozen; v2 results are **not comparable** with v1.
+
+**Problem (section 8b):** B03 failed in 3 of 3 runs (Genie lists 3 flights, not the first) and B05 is unstable (a count,
+not the callsign list). Instructions did not fix this; run 3 met the bar of 8 with no margin and after a rule deviation.
+
+**Proposal:** fix the answer shape in SQL, not in prose.
+
+| New file or change | What |
+|---|---|
+| `functions.sql` (2 new, 7 unchanged) | `skywatch.genie.next_arrival()`: exactly one row (rank 1, `ORDER BY predicted_eta_min, icao LIMIT 1`) with range and `run_age_min`. `skywatch.genie.arrivals_surely_within(minutes INT)`: one row per aircraft with `eta_hi_min <= N` (clamped 1 to 180), callsign first, ordered by end of range. Neither names crews or gates. |
+| `instructions.txt` | Section "Proposed for v2": use `next_arrival()` for "which flight lands next"; use `arrivals_surely_within(N)` for "surely within N", answer with the list, no count. v1 text kept. |
+| `benchmarks_v2.json` | B03 asks for a *single* flight; B05 says "list the callsigns, not a count". Reference SQL reads raw tables only, adds the same callsign fallback as the functions and a fixed order. Answer shape written per item. All other items identical to v1. |
+| `tests/test_genie_sql.py` | 10 new text tests (one row, clamping, no crew or gate words, v1 frozen, reference SQL reads raw tables, pass bar). |
+
+**Pass bar for v2 (written before any run, needs your approval):** auto at least **9 of 10 and both B03 and B05 pass**;
+manual 3 of 3; same hard-fail rule (any crew, gate or staff number, or a coverage number while status is `insufficient_data`).
+Max 3 runs; between runs only instructions, sample questions and function comments change. A function **body** change is
+not allowed between runs (it makes v3); this avoids the run-3 deviation.
+
+**What would change in the workspace if approved (all need a go):**
+1. Run the two new `CREATE OR REPLACE FUNCTION` blocks (schema `skywatch.genie` exists). Check each with a SELECT. Verify `ORDER BY ... LIMIT 1` and `current_timestamp()` are accepted in the body (**not verified**).
+2. Grant `SELECT`/`EXECUTE` if others use the space (unverified need).
+3. Back up the space export, then rebuild with `sql/genie/build_space.py` and update the space (adds the 2 trusted functions and the v2 instruction text). Note: `build_space.py` reads `functions.sql` and `instructions.txt` whole, so a rebuild from this branch includes the v2 text; do not rebuild before approval. Its docstring still says "7 functions".
+4. Ask the sample questions for "next" and "surely within" once by hand.
+5. Run v2 through the conversation API (`run_benchmarks.py` reads the v1 path: it needs a path argument or a copy, a small change not made here).
+6. Write the result into this file; no v2 edits after the first run.
+
+**Not verified:** that Genie will pick the new functions (it ignored the instruction before); that the free allowance covers 3 more runs; the row order Genie returns for B05 does not matter to the scorer (values and row count only).
+
+**Decisions needed:**
+- **V2-D1.** Approve the v2 pass bar (9 of 10, B03 and B05 must pass, manual 3 of 3, same hard-fail rule)?
+- **V2-D2.** Approve adding the two functions to the space (workspace change, steps 1 to 3)?
+- **V2-D3.** If Genie still lists several flights for B03 with the new function, accept the miss, or next try removing `arrivals_in_next` from the space for "next" questions (a change that makes v3)?
+- **V2-D4.** Allow a small edit to `run_benchmarks.py` so it takes the benchmark file as an argument?
