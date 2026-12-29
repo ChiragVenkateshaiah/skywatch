@@ -1,0 +1,34 @@
+# SkyWatch — M3 replay report (src/m3_replay_report.py, docs/M3_WARNING_PLAN.md step 3).
+# On demand, no schedule, print-only: reads demand_forecast and gold_touchdowns, writes and sends nothing.
+# The AAR is required and has no default (plan D1 is open). NOT run yet.
+#   databricks bundle run skywatch_m3_replay_report -t dev --params aar=60
+
+resources:
+  jobs:
+    skywatch_m3_replay_report:
+      name: skywatch-m3-replay-report
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+      tags:
+        project: skywatch
+        component: alert
+      parameters:
+        - name: aar
+          default: ""
+        - name: since_date
+          default: ""
+        - name: covered_days
+          default: ""
+      tasks:
+        - task_key: report
+          notebook_task:
+            notebook_path: ../src/m3_replay_report.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              apt_icao: KATL
+              aar: "{{job.parameters.aar}}"
+              since_date: "{{job.parameters.since_date}}"
+              covered_days: "{{job.parameters.covered_days}}"
+              write: "false"
+      queue:
+        enabled: true
