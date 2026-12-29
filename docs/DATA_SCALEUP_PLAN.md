@@ -162,3 +162,29 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
     time drift, not only a data-volume effect.
   Conclusion: more days of the same kind help Model 1 a little at best. It does not justify more downloads
   or a 4-month hunt now. Next model work is uncertainty ranges and features (see roadmap order).
+
+### 2026-12-29 — Backlog B6: the gold build records the usable-day rule (`gold_day_quality`), NOT run
+- **Built (offline only).** `lib/dq.py` gains `day_quality_table()` (pure, pandas) and `day_quality_dataframe()`
+  (one `day_counts_sql` query, the rule in Python, back to Spark with an explicit schema).
+  `src/build_gold.py` writes `gold_day_quality` in `mode=full` with `CREATE OR REPLACE TABLE`, like the other
+  full-mode tables; `serving` mode skips it (it needs `gold_arrival_tracks`). One row per touchdown day with
+  at least 20 touchdowns (the same cut as `gold_demand_15m`): `day`, `training_rows`, `touchdowns`,
+  `confirmed_touchdowns`, `confirmed_share`, `usable`, `reasons` (null when usable), and the thresholds applied.
+  The thresholds are imported from `lib/dq.py`, not copied; the comparisons stay the integer ones in `usable_day()`.
+- **Additive.** No existing gold table or column changed, nothing reads the new table, and no model's
+  training set changed. `resources/skywatch.gold.job.yml` is unchanged (same notebook, same parameters).
+- **Tests.** 29 -> 40 tests in `tests/test_dq.py` (409 in the suite, ruff clean): boundaries (16,500 / 16,499 rows,
+  exactly 95 % / one under, both at once, 19/20 and 18/20), reasons, no touchdowns, impossible counts, empty
+  input, 2 local Spark tests of the SQL and the output schema (global temp views), and a wiring check of the notebook.
+  Mutation check, 22 breakages of `lib/dq.py` (each comparison and threshold, both SQL filters, the table
+  helper): 21 caught. One survived, "float compare" (`share < min_share` in place of the integer test); it is
+  equivalent at 95 % (no touchdown count up to 3,000 differs), so it is left. A truncating `int()` instead of
+  `round()` survived at first and now has a test (`min_share=0.57`).
+- **Not run.** No deploy, job run, SQL or App on the workspace. `databricks bundle validate -t dev`: OK.
+  The notebook cell itself (Delta `CREATE OR REPLACE`) has only been read, not executed.
+- **A first `mode=full` run would change:** one new small table, `skywatch.stream.gold_day_quality` (about 45 rows),
+  plus one extra small query (count over `gold_arrival_tracks`). Nothing else. Expected content, from the
+  2026-12-10 measurement: 44 days, 38 usable, 6 thin.
+- **Open question for the user.** Should training exclude thin days (join to `usable`)? Today the 6 thin
+  days are left out of the experiment arms by hand, but `gold_arrival_tracks` and any model that reads it
+  without a day list still include them. Not implemented; changing it would alter what models train on.
