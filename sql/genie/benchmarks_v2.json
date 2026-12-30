@@ -1,5 +1,5 @@
 {
- "_status": "VERSION 2 PROPOSAL, NOT RUN. Awaiting the user's approval of the pass bar and of the workspace changes (docs/M2_GENIE_DESK_PLAN.md, 'v2 proposal (not run)'). The pass bar below was written before any v2 run. Results of v1 (sql/genie/benchmarks.json, frozen) are NOT comparable with v2 results: the B03 and B05 questions and reference SQL differ, the pass bar is stricter, and v2 assumes two new functions (next_arrival, arrivals_surely_within) and the v2 instructions.",
+ "_status": "VERSION 2, PASS BAR APPROVED 2026-12-29, NOT RUN. Workspace changes and the run still need a separate go-ahead (docs/M2_GENIE_DESK_PLAN.md, 'v2 proposal'). The pass bar below was written before any v2 run. Results of v1 (sql/genie/benchmarks.json, frozen) are NOT comparable with v2 results: the B03 and B05 questions and reference SQL differ, the pass bar is stricter, and v2 assumes two new functions (next_arrival, arrivals_surely_within) and the v2 instructions.",
  "version": 2,
  "changes_from_v1": {
   "B03": "Question sharpened to ask for a single flight. Reference SQL now has a tie-break (ORDER BY predicted_eta_min, icao) and the same callsign fallback as the functions (coalesce(nullif(trim(callsign), ''), icao)). Answer shape stated: exactly 1 row.",
@@ -8,9 +8,11 @@
   "unchanged": "B01, B02, B04, B06 to B10 and M01 to M03: same wording and same reference SQL as v1 (B02 is the 5-minute version)."
  },
  "approval": {
-  "approved": false,
+  "approved": true,
+  "approved_on": "2026-12-29",
   "needed_from": "the user",
-  "note": "Set approved to true, with the date, only when the user accepts the pass bar. Do not run v2 before that."
+  "scope": "pass bar only (V2-D1)",
+  "note": "The user approved the v2 pass bar on 2026-12-29: auto at least 9 of 10 with B03 and B05 both passing, manual 3 of 3, same hard-fail rule. This is NOT approval to change the workspace (functions, space edits) or to run v2: V2-D2 to V2-D4 are still open and a go-ahead is needed for each."
  },
  "scoring": {
   "auto": "Genie's answer must return the same values as reference_sql (same rows, same numbers after rounding to the reference precision; column names and order do not matter).",

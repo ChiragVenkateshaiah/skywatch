@@ -207,15 +207,17 @@ def test_v2_keeps_ids_and_only_b03_b05_questions_change():
     assert v2["B05"]["question"] != v1["B05"]["question"]
 
 
-def test_v2_pass_bar_is_written_and_awaits_approval():
+def test_v2_pass_bar_is_written_and_approved_but_not_run():
     d = _v2()
     bar = d["pass_bar"]
     assert bar["auto_min_passed"] == 9 and bar["auto_total"] == 10
     assert bar["manual_min_passed"] == 3 and bar["manual_total"] == 3
     assert bar["must_pass"] == ["B03", "B05"]
     assert "hard_fail" in bar
-    assert d["approval"]["approved"] is False
-    assert "approval" in d["_status"].lower()
+    a = d["approval"]
+    assert a["approved"] is True and a["approved_on"] == "2026-12-29"
+    assert a["scope"].startswith("pass bar only")                       # not approval to change the workspace or run v2
+    assert "NOT RUN" in d["_status"]
 
 
 def test_v2_reference_sql_reads_raw_tables_not_functions():

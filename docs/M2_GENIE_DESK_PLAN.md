@@ -256,3 +256,11 @@ not allowed between runs (it makes v3); this avoids the run-3 deviation.
 - **V2-D2.** Approve adding the two functions to the space (workspace change, steps 1 to 3)?
 - **V2-D3.** If Genie still lists several flights for B03 with the new function, accept the miss, or next try removing `arrivals_in_next` from the space for "next" questions (a change that makes v3)?
 - **V2-D4.** Allow a small edit to `run_benchmarks.py` so it takes the benchmark file as an argument?
+
+**2026-12-29, decision V2-D1: APPROVED by the user** (pass bar only: auto at least 9 of 10, B03 and B05 must pass, manual 3 of 3,
+same hard-fail rule). `benchmarks_v2.json` now has `approval.approved = true`. **V2-D2 to V2-D4 are still open**: no workspace change
+and no v2 run until each gets a go-ahead.
+
+**Reviewer caveat (2026-12-29):** v2 rewords B03 and B05 so the question text itself states the answer shape ("a single flight",
+"list the callsigns, not a count"), which makes them easier than in v1. v2 results are not comparable with v1, and a v2 pass must not be
+reported as "B03 and B05 now work in general".
