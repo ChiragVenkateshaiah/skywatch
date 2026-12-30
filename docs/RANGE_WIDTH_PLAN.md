@@ -71,3 +71,11 @@ Steps 2 and 3 are 2 runs; with step 4 that is up to 5 of the 7 remaining in the 
 3. Build now (step 1, offline), here or as a lane?
 4. Fix the wrong comment in `train_eta.py` (comment only, no behaviour change)?
 5. Promote v14 afterwards: decided separately, after the width exists.
+
+## 8. Decisions (2026-12-30, user)
+
+1. **Approach: B, cross-fitted width, with C (new unseen days) as the later verification.**
+2. **Acceptance rule: a 70 % floor** on v14's coverage on the single check day (2026-09-01). Below it no row is written and v14 stays without a range. Frozen now.
+3. **Build: as a lane** (a separate session builds step 1 offline on branch `feat/range-width`, from `feat/m1-range-ship`); I review before anything runs.
+4. **Comment fix in `train_eta.py`: yes, comment only**, no behaviour change (done by the same lane as its own commit).
+5. Promotion of v14 stays a separate decision after the width exists. No workspace run is approved yet (steps 2 and 3 each need a go-ahead and a ledger slot).
