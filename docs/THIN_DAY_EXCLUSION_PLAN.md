@@ -1,6 +1,6 @@
 # Plan: let training exclude thin days (plan only, 2026-12-30)
 
-Status: **plan only.** No code that trains or builds a training set changes with this document, nothing was run on
+Status: **plan only** (decisions of 2026-12-30 recorded in section 6). No code that trains or builds a training set changes with this document, nothing was run on
 the workspace, nothing is promoted. Decision recorded by the user (relayed by the parent session, 2026-12-30):
 *training should later be able to exclude thin days*, i.e. days failing `lib/dq.usable_day`
 (< 16,500 training rows or < 95 % confirmed touchdowns). Basis: `gold_day_quality` (backlog B6, branch
@@ -25,7 +25,7 @@ the workspace, nothing is promoted. Decision recorded by the user (relayed by th
 | `src/build_gold.py` (`gold_arrival_tracks`, `gold_demand_15m`) | builds the tables | No filter; `gold_demand_15m` has its own 20-touchdown cut |
 
 Reading: the three Model 1 trainers, hold-risk, monitor and the two coverage jobs see thin days; the spec-driven
-experiments and intervals do not. Any change must say which of these it covers (decision 2).
+experiments and intervals do not. **In scope (decided): `train_eta` only, plus the retrain job and `serving_staging`, which run it.** `train_eta_weather`, `train_eta_transformer`, `train_hold_risk`, the monitor drift reference and the coverage jobs are out of scope and unchanged.
 
 ## 2. Design options
 
@@ -41,7 +41,7 @@ experiments and intervals do not. Any change must say which of these it covers (
   without thin days is one `where`. Con: **changes an existing gold table** (additive column, but every
   `SELECT *` consumer sees it, and the build gets circular: the flag needs counts computed from the table itself).
 
-**Recommendation: A, with the helper in `lib/` and the default switched to "exclude" only after the user's decision 3.**
+**Chosen (user, 2026-12-30): A, with the helper in `lib/`, opt-in behind a `day_filter` widget (`all` | `usable`, default `all`).** The default stays `all` until one filtered retrain has been through the promotion gate.
 It changes no gold table, fits the current style (a join to `confirmed_segs` is already in every trainer), and can
 be rolled out notebook by notebook, `train_eta` first. B is the fallback if the user wants readers unable to forget.
 C is not recommended (circular and touches an existing table).
@@ -56,11 +56,11 @@ C is not recommended (circular and touches an existing table).
 - **Any retrain on the filtered set goes through the existing gate (`lib/promotion.py` via `promote_eta`, same pinned
   holdout, `apply=false` in the retrain job) and is never auto-promoted.** The champion (trained with thin days) and the
   candidate are compared on the same held-out day(s); this plan does not judge the result.
-- `monitor` drift reference changes if it is moved to the usable set (decision 2); keep it on the training population.
+- `monitor` drift reference is out of scope and unchanged (decision 2, 2026-12-30).
 
-## 4. Failure behaviour when `gold_day_quality` is missing or stale (proposal, user decides)
+## 4. Failure behaviour when `gold_day_quality` is missing or stale (decided: refuse)
 
-Default proposed: **refuse to train, say why, never silently train on all days.** Concretely the helper raises
+Decided (a): when `day_filter=usable` and the table is missing or stale, **refuse to train, say why, never silently train on all days.** (With `day_filter=all`, the default, nothing is checked and behaviour is today's.) Concretely the helper raises
 a named error (and the notebook exits with `NOT READY: <reason>`, like `run_experiment`) when:
 1. `gold_day_quality` does not exist;
 2. it is stale: any day present in `gold_arrival_tracks` is missing from `gold_day_quality` (that also catches a table built before a backfill), or
@@ -68,9 +68,7 @@ a named error (and the notebook exits with `NOT READY: <reason>`, like `run_expe
 3. it has no usable day, or the usable list does not contain the held-out `test_date` (the test day must itself be usable, else the comparison is meaningless);
 4. the thresholds recorded in the table differ from `lib/dq.py` constants.
 
-Alternatives for the user: (a) the proposal; (b) fall back to all days but print a loud warning and tag the MLflow run
-`day_filter=off` (this is the "silent" risk, only with a visible tag); (c) a widget `day_filter = usable | all`, default
-`usable`, `all` being an explicit opt-out that is logged to the run and the audit table.
+What counts as "stale" (item 2 above) is still open, decision 5. Rejected alternatives: fall back to all days with a warning; a default-`usable` widget with a logged opt-out.
 
 ## 5. Tests first, and the pass bar (written before any run)
 
@@ -88,11 +86,12 @@ promotion gate (`lib/promotion.py` tolerances), recorded in `promotion_audit`, i
 
 ## 6. Decisions for the user
 
-1. Option: A (recommended), B or C.
-2. Scope: which readers filter: only `train_eta` (+ `retrain` job and `serving_staging`), or also `train_eta_weather`, `train_eta_transformer`, `train_hold_risk`, `monitor` drift reference and the two coverage jobs?
-3. Default: is `usable` the default for the retrain job from the first run, or opt-in (`day_filter` widget, default `all`) until one filtered retrain has been through the gate?
-4. Failure behaviour: (a) refuse (recommended), (b) warn and tag, or (c) widget with logged opt-out.
-5. Staleness rule: day coverage + row-count recheck (proposed), or only "table exists"?
-6. Thresholds: keep 16,500 rows / 95 % (as in `lib/dq.py`), or revisit once `gold_day_quality` shows live values.
-7. Held-out day: must the gate's `test_date` be a usable day (proposed yes)?
-8. Approval to run `build_gold mode=full` once so `gold_day_quality` exists (not yet run; one new table, small extra query) and to run one filtered retrain through the gate. Both spend quota and need your go-ahead.
+### Decisions 2026-12-30 (relayed by the parent session from the user)
+- **Decided 1, option:** A, join to `gold_day_quality.usable` through a shared `lib/` helper.
+- **Decided 4, failure behaviour:** (a) refuse. If `gold_day_quality` is missing or stale, refuse to train and say why; never silently train on all days.
+- **Decided 2 and 3, scope and default:** `train_eta` only (plus the retrain job and `serving_staging` that run it), **opt-in** behind a `day_filter` widget whose default is `all`, until one filtered retrain has been through the promotion gate. Other trainers, the monitor drift reference and the coverage jobs are not in scope.
+- **Still open (nothing decided, nothing approved):**
+  5. Staleness rule: day coverage + row-count recheck (proposed), or only "table exists"?
+  6. Thresholds: keep 16,500 rows / 95 %, or revisit once `gold_day_quality` shows live values.
+  7. Must the gate's `test_date` be a usable day (proposed yes)?
+  8. Approval to run `build_gold mode=full` once (creates `gold_day_quality`) and to run one filtered retrain. Both spend quota; **not approved.**
