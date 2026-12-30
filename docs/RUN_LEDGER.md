@@ -7,9 +7,9 @@ At the cap I stop, say so, and wait for a decision.
 
 ## Before the cap (not counted, recorded for the record)
 2026-12-28 to 2026-12-30 07:39 UTC: 11 runs started by me (replay coverage x2, ops briefing, chat setup x4, score_eta x1, gold day quality x2, filtered train_eta x1)
-and 1 by the user (app keepalive). The filtered `train_eta` run (id 261160957228537, started 07:39 UTC) was approved before the cap and is still running; it is not charged.
+and 1 by the user (app keepalive). The filtered `train_eta` run (id 261160957228537, started 07:39, finished 08:13 UTC, `SUCCESS`) was approved before the cap and is not charged. It registered challenger **v13** (tags: day_filter=usable, test_date 2026-09-01, test MAE 1.063; the champion v9 has 1.139).
 
 ## Window: 2026-12-30 08:00 UTC to 2027-01-06 08:00 UTC (cap 10)
 | # | Time (UTC) | Job | Purpose | Result |
 |---|---|---|---|---|
-| | | | (the gate dry-run for the filtered retrain is next: `skywatch_promote_eta`, apply=false) | |
+| 1 | 2026-12-30 08:2x | `skywatch_promote_eta` (apply=false, dry run) | gate for the filtered retrain: challenger v13 (day_filter=usable) vs champion v9 | (pending: update after the run) |
