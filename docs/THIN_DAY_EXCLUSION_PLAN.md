@@ -112,7 +112,7 @@ promotion gate (`lib/promotion.py` tolerances), recorded in `promotion_audit`, i
 - **Stricter than the section 4 text:** "stale" also covers a day the table has that gold no longer has, and changes in touchdowns and confirmed counts, not only training rows.
 - **Tests:** `tests/test_day_filter.py`, 15 cases: boundary days through the real rule; the filtered frame has exactly the usable days and every row of them, same schema; each failure raises its own
   named error and trains nothing; `all` never touches spark; all days usable gives today's output; a table built before a new day arrived refuses; notebook and job wiring (opt-in, default
-  `all`, no other trainer touched). Mutation checks: 16 breakages; 15 caught at once, 1 survived (a higher recorded threshold) and now has two cases. Suite 430 tests, `ruff` clean,
+  `all`, no other trainer touched). Mutation checks: 16 breakages; 15 caught at once, 1 survived (a higher recorded threshold) and now has two cases. Suite 428 tests, `ruff` clean,
   `bundle validate -t dev` OK. The staging bundle fails `validate` locally with or without this change (`run_as` needs the CI service principal).
 - **To use it later (needs its own go-ahead and quota):** run the retrain with `--var=eta_day_filter=usable`; `train_eta` then trains on the 38 usable days, the candidate goes through
   `promote_eta` with `apply=false`, and the gate result is recorded in `promotion_audit`, a miss included.
