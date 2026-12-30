@@ -83,7 +83,7 @@ L 1 week or more. Quota means Free Edition compute.
 
 ### Later, or waiting
 
-B4 (chat tools return the range; needs the 44-question run), B5 (briefing wording and test),
+B4 (chat tools return the range; **parked 2026-12-30**: the range items pass, but the golden bar was missed by one point because of the flaky `doc-05` / `doc-06` pair; retry after that reliability is fixed as its own versioned prompt change, see `docs/M1_RANGE_SHIP_PLAN.md`), B5 (briefing wording and test),
 B6 (usable-day rule in the gold build), C4 (Chronos fine-tune), C5 (live weather), C6 (labels,
 then a learned irregularity model), C7 (Transformer retry), D1 (ops-agent test set), D3 (better
 Genie answers in chat), D4 (roadmap "Where we stopped"), D5 (drop `skywatch.wxtest`, declined

@@ -316,3 +316,15 @@ briefing use it).
 **Options for the user:** (1) park part B until the `doc-05` / `doc-06` reliability is fixed as its own versioned prompt change with its own gate;
 (2) run a third set as a new, separately pre-registered attempt (not to be used to overturn this miss); (3) ship the range in the chat anyway, as an
 explicit exception to the bar, with this table as the evidence.
+
+### Step 4, part B: PARKED by the user (2026-12-30)
+Decision after the two golden sets: **park the range in the chat tools.** Nothing ships and no further run is planned for it now.
+- **Affected:** only the chat. Its answers keep giving minutes without the range, so the chat and the map tooltip / briefing present the same flight differently.
+  Roadmap item B4 stays open.
+- **Not affected:** the App map tooltip and caption, the ops briefing, the stored range columns and width, the replay and live coverage checks, the Genie lane
+  (it reads `predictions` directly), M3, the smoothing spec, the thin-day plan and the article (which already says the chat tools do not return the range yet).
+- **State left behind:** live chat tools are the part-A-only version (no range columns, verified by read-back); the App chat is `chat-v2.2.3`; the branch keeps
+  the SQL change, the prompt `chat-v2.3.0-draft` and the 46-item golden set. The 64-aircraft single-snapshot run stays as the latest run in `predictions`.
+- **To retry later:** first fix the `doc-05` / `doc-06` reliability (the model skips `search_docs` about one time in three) as its own versioned prompt change with its
+  own pre-registered gate; then re-run the range on fresh or single-snapshot data with a newly written bar. Do not re-run this set to overturn the miss.
+
