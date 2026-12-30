@@ -79,3 +79,13 @@ Steps 2 and 3 are 2 runs; with step 4 that is up to 5 of the 7 remaining in the 
 3. **Build: as a lane** (a separate session builds step 1 offline on branch `feat/range-width`, from `feat/m1-range-ship`); I review before anything runs.
 4. **Comment fix in `train_eta.py`: yes, comment only**, no behaviour change (done by the same lane as its own commit).
 5. Promotion of v14 stays a separate decision after the width exists. No workspace run is approved yet (steps 2 and 3 each need a go-ahead and a ledger slot).
+
+## 9. Result log
+
+### 2026-12-30: step 2, print-only run (ledger run 4): ACCEPTED by the frozen rule, nothing written
+- Run `198639534454249` (`skywatch_calibrate_crossfit`, write=false), 14:11 to 14:18 UTC, `SUCCESS`. Deployed from a throwaway merge of `feat/gold-usable-days` and `feat/range-width` so that the deploy deleted nothing (0 deleted).
+- **v14 half-width 2.009 min** (v9: 2.2765). **Check: v14 on 2026-09-01 covered 85.3 %** (target 80 %, floor 70 %), so the **acceptance rule is met**. One check day: the number says "not clearly wrong on that day", not "80 % in general".
+  It is above 80 %, which fits the expectation that the final model (trained on every day) is more accurate than the fold models, so the width is somewhat conservative. Not proven.
+- **Not captured:** the per-day and by-year out-of-fold coverage, `n_errors` and the out-of-fold MAE were displayed in the notebook but the API keeps only the exit line. The notebook should put a compact summary in the exit line (a small
+  change, then a redeploy) so the write run reports the spread. Nothing has been written to `eta_interval`; v14 is not promoted; `@champion` is still v9.
+
