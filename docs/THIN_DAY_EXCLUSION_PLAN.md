@@ -116,3 +116,12 @@ promotion gate (`lib/promotion.py` tolerances), recorded in `promotion_audit`, i
   `bundle validate -t dev` OK. The staging bundle fails `validate` locally with or without this change (`run_as` needs the CI service principal).
 - **To use it later (needs its own go-ahead and quota):** run the retrain with `--var=eta_day_filter=usable`; `train_eta` then trains on the 38 usable days, the candidate goes through
   `promote_eta` with `apply=false`, and the gate result is recorded in `promotion_audit`, a miss included.
+
+### 2026-12-30: the first filtered retrain ran (user-approved), gate dry run PASS
+- `train_eta` with `day_filter=usable` ran on the workspace (run 261160957228537, 07:39 to 08:13 UTC): trained on the 38 usable days, test day 2026-09-01 (usable), registered
+  **challenger v13** with tags `day_filter=usable`, `test_mae_min=1.063`. The filter's checks passed (table present, fresh, thresholds match, test day usable).
+- `skywatch_promote_eta` dry run (`apply=false`, 08:14 UTC): **PASS**, overall MAE 1.063 vs champion v9 1.139 (+6.7 %, bar 2.0 %); `promotion_audit` row `applied=false`; `@champion` unchanged (v9).
+- **What this does not show:** that excluding thin days is the cause. v13 also trained on days loaded after v9 was built, the gate uses one held-out day, and the champion was not retrained
+  on the same days for comparison. A control retrain with `day_filter=all` on the same data is needed to read the effect of the filter alone. **v13 has no range width** (`eta_interval`), so promoting it
+  without a calibration would remove the range from the App and briefing.
+- Not applied, not promoted, filter default still `all`.
