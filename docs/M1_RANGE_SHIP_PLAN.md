@@ -366,5 +366,5 @@ Promotion guard 16: all killed (one, NaN width, fixed by adding an infinity case
   called the table "stale for 47 days" and refused on every run. The 44 shared days matched exactly (0 count mismatches).
 - **Fix (reviewer, on this branch):** `check_day_quality` now takes a fresh recount with the table's own cut (`dq.day_counts_sql(schema, 20)`) and compares the table with that recount; the frame must match
   the recount on every counted day; spill-over days train every fold and are never usable or held out. 4 tests changed or added, mutation checks on every condition of the guard (11 breakages: 10 caught
-  at once, 1 survived, a frame with more rows than the recount, and now has a test). Suite 427, `ruff` clean, `bundle validate -t dev` OK.
+  at once, 1 survived, a frame with more rows than the recount, and now has a test). Suite 426 tests, `ruff` clean, `bundle validate -t dev` OK.
 - **Still not run:** nothing in this plan has touched the workspace. The first run (print-only) needs a go-ahead and a ledger slot.
