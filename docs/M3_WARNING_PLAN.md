@@ -105,3 +105,11 @@ No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew o
   `lib/warning_rule.py`. The alert, the staleness `model_health` row, the cooldown/reminder behaviour and the AAR setting are **not built**.
 - Not done: Gate B, Gate C, any query of `demand_forecast` / `gold_touchdowns`, any decision D1 to D5.
 - Tests: 425 pass (new: 18 inputs, 4 alert SQL, 3 notebook/job); ruff clean.
+
+## 9. Decisions (2026-12-30, user)
+
+- **Lane A merged** (`feat/m3-inputs`: replay inputs, print-only report notebook and job, draft alert SQL; none of it run or deployed).
+- **D2 accepted as drafted and now frozen:** window 4 bins, at least 2 bins over capacity, forecast stale after 30 min, reminder every 30 min.
+  A change is a new, logged version of this plan, not an edit after the first run.
+- **Still open:** D1 (the real AAR; 90 is unverified), D3 (route: email only, as drafted), D4 (no schedule until Gate B passes), D5 (a "watch" never notifies).
+  The alert SQL parameter style (`:aar`) and the reminder via the alert's own re-notify setting are unverified on the workspace.
