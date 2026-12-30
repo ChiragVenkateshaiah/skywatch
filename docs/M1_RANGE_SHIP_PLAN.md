@@ -262,3 +262,33 @@ Next: step 4, show the range in the App, the briefing and the chat tools.
   label, the other tiles, and that the chat still answers without a range.
 - **Not done:** `scripts/eval_briefing.py` (advised after the prompt change; it needs a CLI profile); chat part B (the golden run); the live coverage
   check has no live data to read yet.
+
+### Step 4, part B: golden run 2026-12-30: MISS by the bar written before the run (not shipped)
+Setup: tools applied (`skywatch_chat_setup`, range columns live), draft prompt `chat-v2.3.0-draft`, 46 items, `--snapshot`, 3 full runs
+(local `scripts/eval_chat.py` through a token wrapper; data version 2026-12-15T08:32 UTC, the replay). **Bar (fixed before the runs):** the 44 original
+items at least 43/44 in each of 3 runs, and `rng-01` and `rng-02` pass in all 3.
+
+| Run | All items | Original 44 | `rng-01` / `rng-02` | Failing items |
+|---|---|---|---|---|
+| 1 | 44/46 | **42/44** | pass / pass | `live-04` (mentions), `doc-05` (grounded) |
+| 2 | 44/46 | **42/44** | pass / pass | `live-04` (mentions), `doc-06` (grounded) |
+| 3 | 44/46 | **42/44** | pass / pass | `live-04` (mentions), `doc-05` (grounded) |
+
+Other metrics were steady: tool selection 46/46, refusals 5/5, grounded 43/44 each run.
+**Verdict: the bar is missed** (42/44 in every run). The range items themselves worked: the answers quote "about 7 to 12 minutes" around 9.6 and
+"about 0 to 3 minutes" for DAL3143, grounded, with no percentage.
+
+**Diagnosis of the misses (traced, not changed):**
+- `live-04` ("Which aircraft lands next?") fails in all 3 runs, but it is **not caused by this change**: the same item run 3 times with the old
+  `chat-v2.2.3` prompt against the same data also fails 3/3. In this replay run the per-aircraft minutes are measured from different snapshot times,
+  so `next_arrivals` ranks N8139H first (touchdown 23:59, 9.6 min) while DAL3143 has the smallest minutes (1.2 min, 00:00). The model answers with the
+  smallest minutes (DAL3143) and the golden check expects row 0. The 2026-10-24 runs used a different dataset where both orders agree. Treat it as a
+  **replay-data and golden-item defect**, not a range regression. Editing the item after seeing the result would move the goalposts: it needs its own
+  decision and a golden-set version.
+- `doc-05` / `doc-06` are the known flaky pair (CHAT_KNOWLEDGE_PLAN: the model skips or misquotes `search_docs` about one time in three).
+
+**Actions taken (as the plan said to do on a miss):** the live chat tools were **reverted**: `skywatch_chat_setup` was re-run from the part-A-only
+commit, and `next_arrivals` no longer returns the range columns (verified by a read-back). The App chat is still `chat-v2.2.3`. On the branch the prompt
+stays `chat-v2.3.0-draft` and the SQL change stays in history; nothing is shipped.
+**Open decisions for the user:** (1) accept the miss and park part B; or (2) version the golden set (fix `live-04` to accept the earliest touchdown by
+time or by minutes) and re-run on fresh live data, where the two orders agree.
