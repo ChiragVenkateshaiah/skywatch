@@ -113,3 +113,11 @@ No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew o
   A change is a new, logged version of this plan, not an edit after the first run.
 - **Still open:** D1 (the real AAR; 90 is unverified), D3 (route: email only, as drafted), D4 (no schedule until Gate B passes), D5 (a "watch" never notifies).
   The alert SQL parameter style (`:aar`) and the reminder via the alert's own re-notify setting are unverified on the workspace.
+
+### Decisions (2026-12-30, user), second round
+- **D1 (the AAR): replay only for now.** No real alert yet. The replay test uses a lowered AAR, labelled as a replay; the real value stays open
+  (90 in the chat tools is unverified and is not used).
+- **D3 accepted:** email to the workspace user only (verified in M1). **D4 accepted:** no schedule until the replayed-overload test (Gate B) passes.
+  **D5 accepted:** a `watch` state never sends a message.
+- All of D1 to D5 are now decided. Still unverified on the workspace: the `:aar` parameter style in the alert SQL, and the reminder via the alert's own
+  re-notify setting. Nothing in this plan has been deployed or sent.
