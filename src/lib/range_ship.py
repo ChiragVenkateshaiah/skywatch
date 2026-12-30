@@ -165,3 +165,99 @@ def replay_per_day(pdf, feats, target, model, half: float, check_days, *, day_co
         lo, hi = make_range(p, half)
         out[str(d)] = (int(((y >= lo) & (y <= hi)).sum()), int(len(x)))
     return out
+
+
+# ---- cross-fitted width for a retrained model (docs/RANGE_WIDTH_PLAN.md sections 3 and 8) ---------------------
+
+CROSSFIT_FOLDS = 5           # frozen by the user, 2026-12-30
+CROSSFIT_FOLD_SEED = 42      # frozen: the same fold layout as the M1 uncertainty work
+CROSSFIT_TARGET = 0.80       # frozen: target coverage of the width
+CROSSFIT_SOURCE = "crossfit_calibration"
+
+
+class DayQualityError(ValueError):
+    """gold_day_quality is missing, empty, stale, or does not allow the check day: stop, never guess."""
+
+
+def accept_width(n_covered: int, n: int, floor_pct: int = COVERAGE_FLOOR_PCT) -> bool:
+    """The frozen acceptance rule: the final model's coverage on the check day is at least `floor_pct` %.
+    Integer comparison (like usable_day): 69.9 % is never rounded up to a pass. No check rows is an error."""
+    if n <= 0:
+        raise ValueError("no check rows: nothing to accept on")
+    if n_covered < 0 or n_covered > n:
+        raise ValueError(f"n_covered {n_covered} is outside 0..{n}")
+    return n_covered * 100 >= n * floor_pct
+
+
+def check_day_quality(quality, frame_day_counts: dict, test_day: str) -> list[str]:
+    """Usable days from `gold_day_quality`, or DayQualityError. `quality` has columns day, training_rows and
+    usable (or status == 'USABLE'); `frame_day_counts` maps day -> rows of the training frame just built.
+    Stale means the table and the frame disagree: a frame day without a row, or a different row count."""
+    if quality is None or len(quality) == 0:
+        raise DayQualityError("gold_day_quality is empty")
+    usable_col = quality["usable"].astype(bool) if "usable" in quality else quality["status"].eq("USABLE")
+    by_day = {str(d): (int(n), bool(u)) for d, n, u in zip(quality["day"], quality["training_rows"], usable_col)}
+    stale = sorted(d for d, n in frame_day_counts.items() if d not in by_day or by_day[d][0] != int(n))
+    if stale:
+        raise DayQualityError(f"gold_day_quality is stale for {len(stale)} days (missing or a different row count), "
+                              f"first: {stale[:5]}; rebuild it before calibrating")
+    if test_day not in by_day or not by_day[test_day][1]:
+        raise DayQualityError(f"the test day {test_day} is not a usable day in gold_day_quality")
+    return sorted(d for d, (_, u) in by_day.items() if u)
+
+
+def _coverage_item(n_covered: int, n: int) -> dict:
+    return {"n": int(n), "covered": int(n_covered), "coverage": n_covered / n}
+
+
+def crossfit_width(df, feats, target, fit_fn, final_model, usable_days, test_day, *, day_col="obs_date",
+                   k: int = CROSSFIT_FOLDS, seed: int = CROSSFIT_FOLD_SEED, q: float = CROSSFIT_TARGET) -> dict:
+    """A half-width from pooled out-of-fold absolute errors, checked on the final model and a day in no fold.
+
+    `fit_fn(train_df)` returns a model with .predict(X) (injected: no Spark, no MLflow here). The pool is the
+    usable days except `test_day`, split into `k` year-stratified day folds (`lib.intervals.day_folds`). Each fold's
+    model trains on ALL other rows except the test day (thin days included, like the registered model) and
+    predicts only its held-out days; those absolute errors give the width. The check is `final_model` on `test_day`."""
+    from lib import intervals as iv
+
+    if test_day not in set(df[day_col]):
+        raise ValueError(f"no rows for the test day {test_day}")
+    pool = sorted(set(usable_days) - {test_day})
+    have = set(df[day_col])
+    missing = [d for d in pool if d not in have]
+    if missing:
+        raise ValueError(f"no rows for usable days: {missing[:5]}")
+    if not 2 <= k <= len(pool):
+        raise ValueError(f"folds must be between 2 and the {len(pool)} usable days, got {k}")
+    folds = iv.day_folds(pool, k, seed)
+    not_test = df[df[day_col] != test_day]
+    errs, per_day = [], {}
+    for held in folds:
+        is_held = not_test[day_col].isin(held)
+        train, hold = not_test[~is_held], not_test[is_held]
+        if len(train) == 0 or len(hold) == 0:
+            raise ValueError("a fold has no training rows or no held-out rows")
+        if test_day in set(train[day_col]) or set(held) & set(train[day_col]):
+            raise ValueError("fold leak: the test day or a held-out day is in the training set")
+        model = fit_fn(train)
+        e = np.abs(np.asarray(model.predict(hold[feats]), dtype=float) - hold[target].to_numpy(dtype=float))
+        errs.append(e)
+        for d in held:
+            per_day[d] = e[(hold[day_col] == d).to_numpy()]
+    all_err = np.concatenate(errs)
+    half = iv.halfwidth(all_err, q)
+    days = [{"day": d, **_coverage_item(int((per_day[d] <= half).sum()), len(per_day[d]))} for d in sorted(per_day)]
+    by_year: dict[str, list[int]] = {}
+    for r in days:
+        c, n = by_year.setdefault(r["day"][:4], [0, 0])
+        by_year[r["day"][:4]] = [c + r["covered"], n + r["n"]]
+    t = df[df[day_col] == test_day]
+    p = np.asarray(final_model.predict(t[feats]), dtype=float)
+    lo, hi = iv.make_range(p, half)
+    y = t[target].to_numpy(dtype=float)
+    n_in = int(((y >= lo) & (y <= hi)).sum())
+    return {"halfwidth_min": half, "n_errors": int(all_err.size), "oof_mae": float(all_err.mean()),
+            "per_day": days, "by_year": {y_: _coverage_item(*v) for y_, v in sorted(by_year.items())},
+            "check": {"day": test_day, **_coverage_item(n_in, len(t))},
+            "check_covered": n_in, "check_n": int(len(t)), "check_coverage": n_in / len(t),
+            "folds": folds, "thin_days_in_training": sorted(have - set(pool) - {test_day})}
