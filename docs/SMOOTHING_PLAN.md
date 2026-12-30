@@ -1,6 +1,6 @@
 # SkyWatch: M1 smoothing experiment (do cleaner motion features help the time-to-touchdown model?)
 
-Status: **draft spec, 2026-12-29. Nothing is built, run or deployed.** Written before any fit, as the project requires.
+Status: **spec accepted by the user 2026-12-30 (D1 to D5 as drafted). Nothing is built, run or deployed.** Written before any fit, as the project requires.
 Spec: `experiments/_drafts/m1_smoothing.yml` (not runnable yet, see section 6).
 
 ## 1. Question
@@ -84,3 +84,10 @@ path and send a candidate to the promotion gate", never "promote".
 - **D3.** Primary arm `S180`, `S300` report-only: accept?
 - **D4.** Same bar as the learning curve (2 %, 6 of 8): accept?
 - **D5.** Should the draft move to `experiments/` only after step 2 is reviewed (recommended)?
+
+## 8. Decisions (2026-12-30, user)
+
+Accepted as drafted: **D1** windows 180 s and 300 s; **D2** plain mean (Kalman only later, if the mean helps); **D3** `S180` primary, `S300`
+report-only; **D4** the learning-curve bar (2 % mean MAE gain, at least 6 of 8 days); **D5** the draft moves to `experiments/` only after step 2
+is reviewed. The rule in section 4 is now frozen: a change is a new, logged version of this plan, not an edit after the first fit.
+Next: step 2 (code and tests, no compute). Step 4 needs compute and a go-ahead, and runs are currently refused by the workspace.
