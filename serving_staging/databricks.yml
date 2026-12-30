@@ -83,6 +83,11 @@ variables:
   eta_test_date:
     description: Held-out test day for a staging retrain (rarely needed — staging usually just scores).
     default: "2026-09-01"
+  eta_day_filter:
+    description: >-
+      Which days Model 1 trains on: `all` (default, today's behaviour) or `usable` (only days that pass lib/dq; refuses if skywatch.stream.gold_day_quality is
+      missing or stale). Opt-in until one filtered retrain has been through the promotion gate (docs/THIN_DAY_EXCLUSION_PLAN.md).
+    default: all
   eta_max_evals:
     description: Hyperopt trials for a staging retrain.
     default: "24"

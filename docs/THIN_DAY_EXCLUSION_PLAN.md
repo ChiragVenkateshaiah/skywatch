@@ -95,3 +95,24 @@ promotion gate (`lib/promotion.py` tolerances), recorded in `promotion_audit`, i
   6. Thresholds: keep 16,500 rows / 95 %, or revisit once `gold_day_quality` shows live values.
   7. Must the gate's `test_date` be a usable day (proposed yes)?
   8. Approval to run `build_gold mode=full` once (creates `gold_day_quality`) and to run one filtered retrain. Both spend quota; **not approved.**
+
+## 7. Progress
+
+### 2026-12-30: decisions 5 to 7 made; the filter is built and tested, NOT run, not enabled
+- **Decided by the user:** (5) stale = day coverage plus counts; (6) thresholds stay 16,500 rows / 95 %; (7) the held-out `test_date` must itself be usable.
+  Approved to build the filter code offline. **Not approved:** any retrain, or turning the filter on (decision 8 is still only half done: the table now exists, see
+  `docs/DATA_SCALEUP_PLAN.md`; the filtered retrain is not approved).
+- **Built:** `src/lib/day_filter.py` (pure checks plus a Spark join). `train_eta.py` gets a `day_filter` widget, default `all`; with `all` nothing is checked and the frame
+  is returned unchanged (a test proves spark is never touched). With `usable` it refuses, by raising a named error, when: the table is missing (`MissingTableError`); its thresholds differ
+  from `lib/dq.py`, higher or lower (`ThresholdMismatchError`); it is stale (`StaleTableError`: a day in gold but not in the table, a day in the table but not in gold, or any of
+  training rows, touchdowns, confirmed touchdowns changed); no day is usable (`NoUsableDaysError`); the held-out day is thin or absent (`HeldOutDayNotUsableError`).
+  Each model version also gets a `day_filter` tag. Variable `eta_day_filter` (default `all`) feeds the retrain job and the staging train job.
+- **One deviation from section 4's wording:** a refusal is an **exception** (the job fails visibly), not `dbutils.notebook.exit("NOT READY ...")`. An exit counts as a successful task,
+  so `promote_eta` would still run downstream of a training step that trained nothing. Raising fails the task and skips the gate.
+- **Stricter than the section 4 text:** "stale" also covers a day the table has that gold no longer has, and changes in touchdowns and confirmed counts, not only training rows.
+- **Tests:** `tests/test_day_filter.py`, 15 cases: boundary days through the real rule; the filtered frame has exactly the usable days and every row of them, same schema; each failure raises its own
+  named error and trains nothing; `all` never touches spark; all days usable gives today's output; a table built before a new day arrived refuses; notebook and job wiring (opt-in, default
+  `all`, no other trainer touched). Mutation checks: 16 breakages; 15 caught at once, 1 survived (a higher recorded threshold) and now has two cases. Suite 430 tests, `ruff` clean,
+  `bundle validate -t dev` OK. The staging bundle fails `validate` locally with or without this change (`run_as` needs the CI service principal).
+- **To use it later (needs its own go-ahead and quota):** run the retrain with `--var=eta_day_filter=usable`; `train_eta` then trains on the 38 usable days, the candidate goes through
+  `promote_eta` with `apply=false`, and the gate result is recorded in `promotion_audit`, a miss included.
