@@ -1,8 +1,8 @@
 # SkyWatch run ledger
 
 Hard cap (user, 2026-12-30): **10 workspace job runs per rolling 7 days**, counted from 2026-12-30 08:00 UTC. A run is logged here **before** it starts.
-Not counted: read-only SQL and REST calls, `bundle validate`, `bundle deploy`, and runs started by the user. Counted: every job run I start, print-only or not,
-including a retry that is refused? No: a refused trigger starts nothing and costs nothing, but it is logged as a refusal.
+Not counted: read-only SQL and REST calls, `bundle validate`, `bundle deploy`, a trigger the workspace refuses (it starts nothing; it is logged as a refusal), and runs the user starts.
+Counted: every job run I start, print-only or not.
 At the cap I stop, say so, and wait for a decision.
 
 ## Before the cap (not counted, recorded for the record)
