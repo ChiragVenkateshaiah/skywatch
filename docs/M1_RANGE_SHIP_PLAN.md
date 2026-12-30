@@ -247,3 +247,18 @@ Next: step 4, show the range in the App, the briefing and the chat tools.
 - Gate before this ships: apply `chat_tools.sql` (`skywatch_chat_setup`), then `scripts/eval_chat.py` full run x3 on the 46
   items. Bar to write down before running: no drop below the 43/44 of `chat-v2.2.3`, and `rng-01`/`rng-02` pass in all 3 runs.
   If it misses, revert the prompt rule and the SQL; the part A App and briefing work does not depend on it.
+
+### Step 4 part A and step 5b: deployed and run on the workspace (2026-12-30)
+- **Replay check (step 5b), run:** `skywatch_replay_coverage` print-only at 05:34 UTC, then `write=true` at 05:44 UTC (both `SUCCESS`). Result for v9
+  with the stored half-width 2.277 min: coverage **77.7 %** on 72,742 rows, above the 70 % floor, severity `none`. The job reports `written=True`;
+  the rows (`check_type = coverage_replay`, details "REPLAY ...") were **not read back** from `model_health`. This uses the same newest unseen days as
+  the calibration check, so it reproduces that number and is not independent evidence; 77.7 % is still below the 80 % target.
+- **Part A deployed:** dev bundle deployed from commit `a59c5db` (part A and the coverage checks, **without** the draft chat prompt of part B, so the
+  live chat is still `chat-v2.2.3`); App `skywatch-arrival-manager` started (RUNNING, deployment SUCCEEDED).
+- **Briefing:** `skywatch_brief_ops` ran once (06:32 UTC, `SUCCESS`). The new `ops_briefings` row came from the LLM endpoint
+  (`databricks-llama-4-maverick`), `check_passed = true`, and reads "DAL3143 about 0 to 3 minutes out ...". The data is the **2026-11-27 replay**
+  (`stale = true`), not live. **Confirmed by the user** that the briefing is as expected.
+- **App map tooltip:** **confirmed by the user** that it shows the range. Not reported yet (so not claimed): the caption under the map, the data-age
+  label, the other tiles, and that the chat still answers without a range.
+- **Not done:** `scripts/eval_briefing.py` (advised after the prompt change; it needs a CLI profile); chat part B (the golden run); the live coverage
+  check has no live data to read yet.
