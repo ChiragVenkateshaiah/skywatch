@@ -71,7 +71,7 @@ path and send a candidate to the promotion gate", never "promote".
 | # | Step | Changes workspace? |
 |---|---|---|
 | 1 | Review this plan and the draft spec; decisions below | No |
-| 2 | Code: register the 8 new column names in `lib/experiments/spec.py`; a Spark function `add_smoothed_features(df, window_s)` using `rangeBetween(-W + 1, 0)` over `snapshot_ts` in seconds, partitioned by `seg_id`; a pure pandas reference version; tests that the two agree and that later rows never change earlier values (mutation checks) | No |
+| 2 | **(done 2026-12-30, not run)** Code: register the 8 new column names in `lib/experiments/spec.py`; a Spark function `add_smoothed_features(df, window_s)` using `rangeBetween(-W + 1, 0)` over `snapshot_ts` in seconds, partitioned by `seg_id`; a pure pandas reference version; tests that the two agree and that later rows never change earlier values (mutation checks) | No |
 | 3 | Move the spec to `experiments/m1_smoothing.yml`; `--dry-run` lists the 9 fits | No |
 | 4 | Run `skywatch_experiment` (9 fits, one extra window query) | **Yes**: compute quota, new results table `skywatch.ml.m1_smoothing` |
 | 5 | Write the result, pass or miss, in this file | No |
@@ -91,3 +91,23 @@ Accepted as drafted: **D1** windows 180 s and 300 s; **D2** plain mean (Kalman o
 report-only; **D4** the learning-curve bar (2 % mean MAE gain, at least 6 of 8 days); **D5** the draft moves to `experiments/` only after step 2
 is reviewed. The rule in section 4 is now frozen: a change is a new, logged version of this plan, not an edit after the first fit.
 Next: step 2 (code and tests, no compute). Step 4 needs compute and a go-ahead, and runs are currently refused by the workspace.
+
+## 9. Progress
+
+### Step 2 (2026-12-30): code and tests, built here; nothing run on the workspace
+- `src/lib/smoothing.py`: the frozen definition twice. `smooth_reference` (pandas, slow and obvious, tests only) and
+  `add_smoothed_features` (Spark: `rangeBetween(-(W-1), 0)` over `unix_timestamp(snapshot_ts)`, partitioned by `seg_id`, inputs cast to double).
+  The 8 column names are registered in `lib/experiments/spec.py`; `Experiment.smoothing_windows()` / `needs_smoothing()` say what a spec asks for.
+- **Runner wiring (`src/run_experiment.py`):** smoothing runs on the **whole confirmed segment, before the filters** (target 0.5 to 40 min,
+  speed above 60 kt, non-null distance and altitude). A filter first would cut the history a later row sees; live scoring has no such cut.
+  Specs that add no smoothed column skip the loop (pinned by a test on every existing spec).
+- **Tests:** 23 new in `tests/test_smoothing.py` (Spark equals the reference, open lower edge, ties, unsorted input, nulls, decimals, causality
+  by changing and by deleting later reports, segment independence, 15 s and 60 s cadence, runner order). The draft-spec test now asserts the draft
+  **loads** and still sits in `_drafts/` (D5). Full suite 419 passed, `ruff` clean.
+- **Mutation checks:** 13 breakages (each window edge, partition, null handling, mean denominator, raw column, window guard, spec registration,
+  runner loop, runner select): 12 caught at once, 1 survived (dropping the smoothed columns from the runner's `select`) and now has a test.
+- **Assumption not yet checked:** `snapshot_ts` is on whole seconds (15 s or 60 s pollers). The Spark version truncates sub-second parts. Check
+  with one read-only query before step 4.
+- **NOT done:** the spec stays in `experiments/_drafts/` until the user reviews this code (D5). No experiment ran. Scoring (`score_eta.py`) does not
+  compute smoothed features yet: precondition 2 (one definition for training and live) is met by sharing `lib/smoothing.py`, but the live path is step 6.
+- **Step 4 would change:** one new results table `skywatch.ml.m1_smoothing`, one extra window query, compute quota (9 fits).

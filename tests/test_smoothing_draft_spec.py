@@ -13,18 +13,21 @@ NEW = {f"{a}_sm{w}_{b}" for w in (180, 300) for a, b in (("gs", "kt"), ("vrate",
 
 
 @pytest.fixture
-def known(monkeypatch):
-    monkeypatch.setattr(spec, "WEATHER_COLUMNS", spec.WEATHER_COLUMNS | NEW)
+def known():
+    """Kept for the other tests' signatures: the columns are registered in lib/smoothing now, no patch is needed."""
+    from lib.smoothing import SMOOTH_COLUMNS
+    assert SMOOTH_COLUMNS == NEW
 
 
 def iso(d):
     return d.isoformat() if hasattr(d, "isoformat") else str(d)
 
 
-def test_the_draft_is_not_runnable_yet_and_not_in_the_runner_folder():
+def test_the_draft_loads_but_stays_out_of_the_runner_folder_until_the_user_reviews_the_code():
+    """Step 2 registered the columns, so the loader accepts the draft. Decision D5: it moves to experiments/ only after
+    the user reviews the code, so it must still sit in _drafts/ and must not exist as experiments/m1_smoothing.yml."""
     assert DRAFT.parent.name == "_drafts" and not (ROOT / "experiments" / "m1_smoothing.yml").exists()
-    with pytest.raises(ValueError, match="unknown columns"):
-        spec.load(DRAFT)                      # flips on purpose when step 2 registers the columns
+    assert spec.load(DRAFT).name == "m1_smoothing"
 
 
 def test_it_loads_once_the_columns_are_known(known):
