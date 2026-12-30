@@ -171,3 +171,9 @@ Each item ends with a written result, including a miss.
 5. **AAR: replay-only for now** (decided earlier under M3 D1). No real AAR until you give one with its source.
 6. **Branches: prepare a merge plan, no PRs.** Part B (the parked chat range) is moved out of the way before any merge, so the draft chat prompt cannot reach `main`; see `docs/MERGE_PLAN.md`.
 
+### Result log
+- **2026-12-30, step 3.1 (filtered retrain): gate PASS (dry run).** `train_eta` with `day_filter=usable` (38 usable days, test day 2026-09-01) registered challenger **v13**, test MAE **1.063** against
+  the champion v9's 1.139 (+6.7 %, bar 2.0 %). `promote_eta` ran with `apply=false`: verdict PASS, audit row written, **`@champion` is still v9**. Caveats written next to the number: the challenger
+  also trained on days loaded after v9 was built (so the thin-day filter is not the only difference), the gate is one held-out day, and **v13 has no stored range width**: a promotion without a
+  width would make the App and briefing fall back to plain ETAs (plan rule 3.3), so a width calibration must come first. Next: the control retrain (`day_filter=all`) to separate the filter from the extra days.
+
