@@ -43,6 +43,7 @@ try:
     dbutils.widgets.text("noise_band_pct", "1.0")
     dbutils.widgets.text("max_band_regression_min", "0.15")
     dbutils.widgets.text("apply", "false")
+    dbutils.widgets.text("allow_no_range", "false")   # true = promote even if this version has no range width
     STREAM = dbutils.widgets.get("stream_schema")
     READ_STREAM = dbutils.widgets.get("read_stream_schema").strip() or STREAM
     MODEL_NAME = dbutils.widgets.get("model_name")
@@ -52,15 +53,17 @@ try:
     NOISE_BAND_PCT = float(dbutils.widgets.get("noise_band_pct"))
     MAX_BAND_REGRESSION_MIN = float(dbutils.widgets.get("max_band_regression_min"))
     APPLY = dbutils.widgets.get("apply").lower() == "true"
+    ALLOW_NO_RANGE = dbutils.widgets.get("allow_no_range").lower() == "true"
 except Exception:
     STREAM, MODEL_NAME, TEST_DATE, HOLDOUT_VERSION = (
         "skywatch.stream", "skywatch.ml.eta_touchdown", "2026-09-01", "",
     )
     READ_STREAM = STREAM
     MIN_IMPROVEMENT_PCT, NOISE_BAND_PCT, MAX_BAND_REGRESSION_MIN, APPLY = 2.0, 1.0, 0.15, False
+    ALLOW_NO_RANGE = False
 
 print(f"{MODEL_NAME} | holdout day {TEST_DATE} | table version "
-      f"{HOLDOUT_VERSION or 'current'} | apply={APPLY}")
+      f"{HOLDOUT_VERSION or 'current'} | apply={APPLY} | allow_no_range={ALLOW_NO_RANGE}")
 
 # COMMAND ----------
 # MAGIC %run ./eta_sequences
@@ -105,6 +108,21 @@ except Exception:  # noqa: BLE001 — no @champion alias set yet (first run for 
 if challenger_mv.version == getattr(champion_mv, "version", None):
     print("challenger IS the current champion — nothing to evaluate")
     dbutils.notebook.exit("already_champion")
+
+# COMMAND ----------
+# MAGIC %md ### 1b. Range guard (docs/RANGE_WIDTH_PLAN.md section 4)
+# MAGIC With `apply=true` this refuses (nothing is tagged, promoted or logged) unless `eta_interval` has a width for the
+# MAGIC challenger's version, or `allow_no_range=true` was set on purpose. A dry run skips it.
+
+# COMMAND ----------
+from lib.promotion import require_range_for_apply
+
+interval_rows = []
+if APPLY:
+    _interval_table = f"{STREAM.split('.')[0]}.ml.eta_interval"
+    if spark.catalog.tableExists(_interval_table):
+        interval_rows = spark.table(_interval_table).select("model_version", "halfwidth_min").toPandas().to_dict("records")
+print(require_range_for_apply(interval_rows, challenger_mv.version, APPLY, ALLOW_NO_RANGE))
 
 # COMMAND ----------
 # MAGIC %md ## 2. Build the held-out evaluation frame (same filters as train_eta.py)
