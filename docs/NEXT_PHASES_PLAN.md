@@ -157,3 +157,17 @@ Each item ends with a written result, including a miss.
 4. **Merge order and PRs (9.1):** the order, and when I may open the PRs.
 5. **Quota rule:** a daily or weekly cap on workspace runs that I treat as a hard limit.
 6. **Priorities:** whether M3 (warning) or Genie v2 runs first when quota allows only one.
+
+## 8. Decisions (2026-12-30, user)
+
+1. **Run cap: 10 workspace job runs per rolling 7 days, counted from 2026-12-30 (not the calendar week).** It is a hard limit. Every run is logged in
+   `docs/RUN_LEDGER.md` before it starts; at the cap I stop and say so, including at a refusal. (Before the cap was set, 2026-12-28 to 12-30 already had 11 runs started
+   by me, 4 of them chat-tool apply and revert churn from the two golden sets; that churn is what the cap is meant to prevent.)
+2. **Collection: one window a week, and track the quota to decide later.** The first window is not scheduled: it needs the stale-aircraft fix and a run-ledger slot.
+3. **Stale-aircraft fix (2.1): verify, then change.** Measure the effect on the briefing and App counts with tests, record it as a scoring-semantics decision, then change the default.
+4. **Priority when quota allows only one: left to me. My pick, in order: (1) M3 Gate B, (2) the smoothing experiment, (3) Genie v2.**
+   Why: Gate B is the smallest (one short run and one email) and closes the "predict, then warn" story; it also unlocks the plumbing Gate C needs. The smoothing run is about
+   9 fits on a frozen spec. Genie v2 comes last because it spends the Genie allowance, whose size is unverified, and a run in the ledger first tells us what a Genie run costs.
+5. **AAR: replay-only for now** (decided earlier under M3 D1). No real AAR until you give one with its source.
+6. **Branches: prepare a merge plan, no PRs.** Part B (the parked chat range) is moved out of the way before any merge, so the draft chat prompt cannot reach `main`; see `docs/MERGE_PLAN.md`.
+
