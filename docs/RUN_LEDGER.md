@@ -13,5 +13,6 @@ and 1 by the user (app keepalive). The filtered `train_eta` run (id 261160957228
 | # | Time (UTC) | Job | Purpose | Result |
 |---|---|---|---|---|
 | 1 | 2026-12-30 08:14 (run 272520386828078) | `skywatch_promote_eta` (apply=false, dry run) | gate for the filtered retrain: challenger v13 (day_filter=usable) vs champion v9 | `SUCCESS`; gate **PASS**: overall MAE 1.063 vs 1.139 (+6.7 %), `promotion_audit` row written, `applied=false`, champion still v9 |
+| 2 | 2026-12-30 08:3x | `skywatch_train_eta` with `day_filter=all` (control) | same data and test day as v13, all days; it will move `@challenger` from v13 to the new version (v13 stays as a version) | (pending: update after the run) |
 
-**Used 1 of 10** (window to 2027-01-06 08:00 UTC). Next planned: the control retrain (`day_filter=all`, same data) and its gate = 2 runs, then M3 Gate B.
+**Used 2 of 10** (run 2 started, result pending) (window to 2027-01-06 08:00 UTC). Next planned: the control retrain (`day_filter=all`, same data) and its gate = 2 runs, then M3 Gate B.
