@@ -22,26 +22,25 @@ RETURN
   HAVING count(*) > 0;
 
 CREATE OR REPLACE FUNCTION skywatch.chat.next_arrivals(n INT)
-RETURNS TABLE (rank INT, callsign STRING, ac_type STRING, eta_min DOUBLE, eta_lo_min INT, eta_hi_min INT,
-               touchdown_utc STRING, dist_nm DOUBLE, scored_at TIMESTAMP)
-COMMENT 'The next n aircraft predicted to land at KATL, soonest first: callsign, aircraft type, predicted minutes to touchdown, its range in minutes, predicted touchdown time (HH:MM UTC), distance in nautical miles. eta_lo_min and eta_hi_min are the whole-minute range around that prediction (about 8 in 10 landings fall inside it, so never call it certain); when they are empty there is no range, so give only eta_min. Use n between 1 and 20.'
+RETURNS TABLE (rank INT, callsign STRING, ac_type STRING, eta_min DOUBLE, touchdown_utc STRING,
+               dist_nm DOUBLE, scored_at TIMESTAMP)
+COMMENT 'The next n aircraft predicted to land at KATL, soonest first: callsign, aircraft type, predicted minutes to touchdown, predicted touchdown time (HH:MM UTC), distance in nautical miles. Use n between 1 and 20.'
 RETURN
   SELECT * FROM (
     SELECT CAST(row_number() OVER (ORDER BY predicted_touchdown_ts) AS INT) AS rank,
            coalesce(nullif(trim(callsign), ''), icao), ac_type,
-           round(predicted_eta_min, 1), CAST(round(eta_lo_min, 0) AS INT), CAST(round(eta_hi_min, 0) AS INT),
-           date_format(predicted_touchdown_ts, 'HH:mm'), round(dist_to_apt_nm, 0), scored_at
+           round(predicted_eta_min, 1), date_format(predicted_touchdown_ts, 'HH:mm'),
+           round(dist_to_apt_nm, 0), scored_at
     FROM skywatch.stream.predictions
     WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions)
   ) WHERE rank <= least(greatest(n, 1), 20);
 
 CREATE OR REPLACE FUNCTION skywatch.chat.aircraft(cs STRING)
-RETURNS TABLE (callsign STRING, ac_type STRING, eta_min DOUBLE, eta_lo_min INT, eta_hi_min INT, touchdown_utc STRING,
-               dist_nm DOUBLE, alt_ft DOUBLE, gs_kt DOUBLE, vrate_fpm DOUBLE, phase STRING, scored_at TIMESTAMP)
-COMMENT 'One inbound aircraft by callsign (case-insensitive, e.g. DAL1497): predicted minutes to touchdown, its range in minutes, touchdown time (HH:MM UTC), distance (nm), altitude (ft), ground speed (kt), vertical rate (ft/min), flight phase. eta_lo_min and eta_hi_min are the whole-minute range around that prediction (about 8 in 10 landings fall inside it, so never call it certain); when they are empty there is no range, so give only eta_min. No rows means it is not in the latest Model 1 run.'
+RETURNS TABLE (callsign STRING, ac_type STRING, eta_min DOUBLE, touchdown_utc STRING, dist_nm DOUBLE,
+               alt_ft DOUBLE, gs_kt DOUBLE, vrate_fpm DOUBLE, phase STRING, scored_at TIMESTAMP)
+COMMENT 'One inbound aircraft by callsign (case-insensitive, e.g. DAL1497): predicted minutes to touchdown, touchdown time (HH:MM UTC), distance (nm), altitude (ft), ground speed (kt), vertical rate (ft/min), flight phase. No rows means it is not in the latest Model 1 run.'
 RETURN
   SELECT coalesce(nullif(trim(callsign), ''), icao), ac_type, round(predicted_eta_min, 1),
-         CAST(round(eta_lo_min, 0) AS INT), CAST(round(eta_hi_min, 0) AS INT),
          date_format(predicted_touchdown_ts, 'HH:mm'), round(dist_to_apt_nm, 0), round(alt_ft, 0),
          round(gs_kt, 0), round(vrate_fpm, 0), phase, scored_at
   FROM skywatch.stream.predictions

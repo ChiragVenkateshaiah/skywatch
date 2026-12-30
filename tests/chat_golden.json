@@ -367,30 +367,6 @@
     "check",
     "ground"
    ]
-  },
-  {
-   "id": "rng-01",
-   "question": "How sure are you about when {cs0} lands?",
-   "expect_tools": [
-    "aircraft|next_arrivals"
-   ],
-   "mentions": {
-    "tool": "next_arrivals",
-    "column": "eta_lo_min",
-    "row": 0
-   }
-  },
-  {
-   "id": "rng-02",
-   "question": "Give me the range for when {cs1} will touch down.",
-   "expect_tools": [
-    "aircraft|next_arrivals"
-   ],
-   "mentions": {
-    "tool": "aircraft",
-    "column": "eta_hi_min",
-    "row": 0
-   }
   }
  ]
 }

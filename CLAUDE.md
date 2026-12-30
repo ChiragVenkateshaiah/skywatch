@@ -34,7 +34,7 @@ and run the same steps by hand from the environment's Setup script.
 - `src/lib/` is the one place to edit shared modules; run `python scripts/sync_app_lib.py` to refresh `app/lib/`
   (a test fails if they drift).
 - Claim a feature only after it ran on the workspace. Label replayed data as a replay.
-- The shipped chat prompt is `chat-v2.2.3`; `chat-v2.3.0-draft` (range in the chat tools) is **parked** (2026-12-30): two golden sets missed the bar by one point on the flaky `doc-05` / `doc-06` pair; do not apply `src/chat_tools.sql` from this branch or ship the prompt until a fix for those items has its own gate.
+- The shipped chat prompt is `chat-v2.2.3`. The parked range-in-chat work (prompt `chat-v2.3.0-draft`, range columns in `src/chat_tools.sql`, 2 extra golden items) lives only on branch `parked/chat-range-part-b`; two golden sets missed the bar by one point on the flaky `doc-05` / `doc-06` pair. Do not bring it back without a fix for those items and its own gate.
 
 ## Access upkeep (for the user)
 

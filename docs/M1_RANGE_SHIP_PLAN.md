@@ -328,3 +328,9 @@ Decision after the two golden sets: **park the range in the chat tools.** Nothin
 - **To retry later:** first fix the `doc-05` / `doc-06` reliability (the model skips `search_docs` about one time in three) as its own versioned prompt change with its
   own pre-registered gate; then re-run the range on fresh or single-snapshot data with a newly written bar. Do not re-run this set to overturn the miss.
 
+### 2026-12-30: part B moved out of the range branch (so it cannot reach `main`)
+The parked part B code (draft prompt `chat-v2.3.0-draft`, range columns in `src/chat_tools.sql`, the 2 extra golden items and their tests) was reverted on this branch with one
+new commit (no history rewritten) and is kept on branch `parked/chat-range-part-b`, which points at the last commit that still has it. Reason: the branches for lane E and
+the smoothing work were cut from this one, and a merge to `main` would have put the parked prompt where the next App deploy from `main` could ship it. This branch now
+has the shipped chat prompt `chat-v2.2.3` and the 44-item golden set. To retry later: cherry-pick or merge the parked branch after the `doc-05` / `doc-06` fix has its own gate.
+
