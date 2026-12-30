@@ -189,18 +189,30 @@ def accept_width(n_covered: int, n: int, floor_pct: int = COVERAGE_FLOOR_PCT) ->
     return n_covered * 100 >= n * floor_pct
 
 
-def check_day_quality(quality, frame_day_counts: dict, test_day: str) -> list[str]:
-    """Usable days from `gold_day_quality`, or DayQualityError. `quality` has columns day, training_rows and
-    usable (or status == 'USABLE'); `frame_day_counts` maps day -> rows of the training frame just built.
-    Stale means the table and the frame disagree: a frame day without a row, or a different row count."""
+def check_day_quality(quality, counted_days: dict, frame_day_counts: dict, test_day: str) -> list[str]:
+    """Usable days from `gold_day_quality`, or DayQualityError.
+
+    `quality` has columns day, training_rows and usable (or status == 'USABLE'). `counted_days` maps day -> training rows from a FRESH
+    recount with the table's own cut (`dq.day_counts_sql(schema, 20)`: only days with at least 20 touchdowns). `frame_day_counts`
+    maps day -> rows of the training frame just built, which ALSO holds month-end spill-over days (a few rows, fewer than 20 touchdowns): those
+    are in no usable pool and no error set, they only train, so they are tolerated. Measured 2026-12-30: 91 frame days, 44 table days.
+    Stale = the table and the fresh recount disagree on which days exist or on a day's rows. The frame must match the recount on every counted day."""
     if quality is None or len(quality) == 0:
         raise DayQualityError("gold_day_quality is empty")
     usable_col = quality["usable"].astype(bool) if "usable" in quality else quality["status"].eq("USABLE")
     by_day = {str(d): (int(n), bool(u)) for d, n, u in zip(quality["day"], quality["training_rows"], usable_col)}
-    stale = sorted(d for d, n in frame_day_counts.items() if d not in by_day or by_day[d][0] != int(n))
-    if stale:
-        raise DayQualityError(f"gold_day_quality is stale for {len(stale)} days (missing or a different row count), "
-                              f"first: {stale[:5]}; rebuild it before calibrating")
+    counted = {str(d): int(n) for d, n in counted_days.items()}
+    missing, extra = sorted(set(counted) - set(by_day)), sorted(set(by_day) - set(counted))
+    moved = sorted(d for d in set(counted) & set(by_day) if by_day[d][0] != counted[d])
+    if missing or extra or moved:
+        parts = [f"{what}: {days[:5]}" for what, days in (("counted but not in the table", missing),
+                                                           ("in the table but no longer counted", extra),
+                                                           ("row counts changed", moved)) if days]
+        raise DayQualityError(f"gold_day_quality is stale ({'; '.join(parts)}); rebuild it before calibrating")
+    off = sorted(d for d, n in counted.items() if int(frame_day_counts.get(d, 0)) != n)
+    if off:
+        raise DayQualityError(f"the training frame and a fresh count disagree on {len(off)} days, first: {off[:5]}; "
+                              "the frame must be built with the same filters as the table")
     if test_day not in by_day or not by_day[test_day][1]:
         raise DayQualityError(f"the test day {test_day} is not a usable day in gold_day_quality")
     return sorted(d for d, (_, u) in by_day.items() if u)

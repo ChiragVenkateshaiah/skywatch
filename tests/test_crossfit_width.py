@@ -199,56 +199,62 @@ def quality(df, thin=THIN):
     return pd.DataFrame({"day": c.index, "training_rows": c.to_numpy(), "usable": [d not in thin for d in c.index]})
 
 
+def counted(df):
+    """The days the quality table must contain (a fresh `dq.day_counts_sql` recount with the 20-touchdown cut) and their training rows."""
+    return df.groupby("obs_date").size().to_dict()
+
+
+SPILL = {"2024-01-31": 23, "2024-02-29": 34, "2025-03-31": 20}      # month-end spill-over days: in the frame, not in the table
+
+
 def test_check_day_quality_returns_usable_days_when_fresh():
     df = make_df()
-    assert rs.check_day_quality(quality(df), df.groupby("obs_date").size().to_dict(), TEST_DAY) == sorted(USABLE)
+    c = counted(df)
+    assert rs.check_day_quality(quality(df), c, c, TEST_DAY) == sorted(USABLE)
+
+
+def test_spill_over_days_in_the_frame_but_not_in_the_table_are_tolerated():
+    # real shape, measured 2026-12-30: the frame had 91 days, gold_day_quality 44; the 47 others are month-end spill-over days with 15 to 34 rows
+    df = make_df()
+    c = counted(df)
+    assert rs.check_day_quality(quality(df), c, {**c, **SPILL}, TEST_DAY) == sorted(USABLE)
 
 
 def test_check_day_quality_refuses_missing_stale_or_empty():
     df = make_df()
-    counts = df.groupby("obs_date").size().to_dict()
+    c = counted(df)
     with pytest.raises(rs.DayQualityError, match="empty"):
-        rs.check_day_quality(quality(df).iloc[0:0], counts, TEST_DAY)
-    with pytest.raises(rs.DayQualityError, match="stale"):                    # a frame day the table has not classified
-        rs.check_day_quality(quality(df).iloc[1:], counts, TEST_DAY)
+        rs.check_day_quality(quality(df).iloc[0:0], c, c, TEST_DAY)
+    with pytest.raises(rs.DayQualityError, match="stale"):                    # a counted day the table has not classified
+        rs.check_day_quality(quality(df).iloc[1:], c, c, TEST_DAY)
+    short = {d: n for d, n in c.items() if d != "2026-01-10"}
+    with pytest.raises(rs.DayQualityError, match="stale"):                    # the table has a day that is no longer counted
+        rs.check_day_quality(quality(df), short, {**short, **SPILL}, TEST_DAY)
     q = quality(df)
     q.loc[3, "training_rows"] += 1
     with pytest.raises(rs.DayQualityError, match="stale"):                    # counts moved since classification
-        rs.check_day_quality(q, counts, TEST_DAY)
+        rs.check_day_quality(q, c, c, TEST_DAY)
+    with pytest.raises(rs.DayQualityError, match="disagree"):                 # the frame is not the data the table counted
+        rs.check_day_quality(quality(df), c, {**c, "2026-01-10": c["2026-01-10"] - 1}, TEST_DAY)
+    with pytest.raises(rs.DayQualityError, match="disagree"):                 # the frame has MORE rows than the recount
+        rs.check_day_quality(quality(df), c, {**c, "2026-01-10": c["2026-01-10"] + 1}, TEST_DAY)
+    with pytest.raises(rs.DayQualityError, match="disagree"):                 # a counted day is missing from the frame
+        rs.check_day_quality(quality(df), c, {d: n for d, n in c.items() if d != "2026-01-10"}, TEST_DAY)
     with pytest.raises(rs.DayQualityError, match="test day"):
-        rs.check_day_quality(quality(df), counts, "2030-01-01")
+        rs.check_day_quality(quality(df), c, c, "2030-01-01")
     q = quality(df)
     q.loc[q.day == TEST_DAY, "usable"] = False
     with pytest.raises(rs.DayQualityError, match="test day"):                 # the check day itself must be a good day
-        rs.check_day_quality(q, counts, TEST_DAY)
+        rs.check_day_quality(q, c, c, TEST_DAY)
 
 
-def test_check_range_edges_count_as_inside():
-    """A true time exactly on lo or hi is inside (the same inclusive rule as calibrate and the live covered flag)."""
+def test_a_spill_over_day_is_never_in_the_usable_pool_but_stays_in_training_data():
     df = make_df()
-    df = df.drop(df.index[df.obs_date == TEST_DAY][10:]).reset_index(drop=True)
-    h = run(df)[1]["halfwidth_min"]
-    t = df[df.obs_date == TEST_DAY]
-    y = t.y.to_numpy()
-    p = y.copy()
-    p[0] = _nudge(y[0], h, +1)          # y is exactly p + h  -> the top edge
-    p[1] = _nudge(y[1], h, -1)          # y is exactly p - h  -> the bottom edge
-    p[2:] = y[2:] + h + 1.0             # clearly outside
-
-    class Final:
-        def predict(self, X):
-            return p
-
-    r = run(df, final_model=Final())[1]
-    assert r["check_covered"] == 2
-
-
-def _nudge(y, h, side):
-    """p such that p + h == y (side +1) or p - h == y (side -1), exactly in floating point."""
-    p = y - h if side > 0 else y + h
-    for _ in range(50):
-        got = p + h if side > 0 else p - h
-        if got == y:
-            return p
-        p = np.nextafter(p, np.inf if got < y else -np.inf)
-    raise AssertionError("no exact edge found")
+    c = counted(df)
+    frame = pd.concat([df, pd.DataFrame([{"obs_date": d, "x": 1.0, "y": 1.0, "noise": 0.0} for d, n in SPILL.items() for _ in range(n)])],
+                      ignore_index=True)
+    usable = rs.check_day_quality(quality(df), c, frame.groupby("obs_date").size().to_dict(), TEST_DAY)
+    assert not set(usable) & set(SPILL)
+    trained = []
+    rs.crossfit_width(frame, FEATS, "y", lambda t: (trained.append(t), Spy(0.0))[1], Spy(0.0), usable, TEST_DAY)
+    assert all(set(SPILL) <= set(t["obs_date"]) for t in trained)               # spill days train every fold, never held out

@@ -42,6 +42,7 @@ import pandas as pd
 from mlflow import MlflowClient
 from pyspark.sql import functions as F
 
+from lib import dq
 from lib import range_ship as rs
 
 mlflow.set_registry_uri("databricks-uc")
@@ -77,7 +78,10 @@ print(f"{len(pdf):,} rows on {len(frame_counts)} days")
 # COMMAND ----------
 if not spark.catalog.tableExists(QUALITY_TABLE):
     raise rs.DayQualityError(f"{QUALITY_TABLE} does not exist; build it before calibrating")
-usable_days = rs.check_day_quality(spark.table(QUALITY_TABLE).toPandas(), frame_counts, TEST_DATE)
+# A fresh recount with the table's own cut (days with at least 20 touchdowns). The frame also has month-end spill-over days
+# (fewer than 20 touchdowns): they train, they are never usable or in the error set.
+COUNTED = {str(r.day): int(r.training_rows) for r in spark.sql(dq.day_counts_sql(STREAM, 20)).toPandas().itertuples()}
+usable_days = rs.check_day_quality(spark.table(QUALITY_TABLE).toPandas(), COUNTED, frame_counts, TEST_DATE)
 pool = [d for d in usable_days if d != TEST_DATE]
 thin = sorted(set(frame_counts) - set(usable_days))
 print(f"usable days {len(usable_days)} (pool {len(pool)} + test day) | thin days, train only: {len(thin)}")

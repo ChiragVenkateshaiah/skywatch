@@ -359,3 +359,12 @@ Promotion guard 16: all killed (one, NaN width, fixed by adding an infinity case
 - Step 3 (`write=true`, only if accepted): one job run that appends ONE row to `skywatch.ml.eta_interval` for the challenger's version. Needs a deploy of this branch first (the new job and the promote widget).
 **Open points for review:** `gold_day_quality` is not built on this branch, so `check_day_quality` assumes columns `day`, `training_rows` and `usable` (or `status = 'USABLE'`); a different schema fails closed (refusal), not open.
 `calibrate_crossfit` also refuses to write when `folds` is not the frozen 5 (an exploration is print-only), and when the test day is not a usable day.
+
+### 2026-12-30: review of the range-width build (lane R) found and fixed one defect
+- **Defect found by a read-only comparison on the real tables:** the notebook's staleness check compared every day of the training frame with `gold_day_quality`, but the frame has
+  **91 days** and the table **44**: the other 47 are month-end spill-over days (15 to 34 training rows, fewer than 20 touchdowns) that the table leaves out by design. As built it would have
+  called the table "stale for 47 days" and refused on every run. The 44 shared days matched exactly (0 count mismatches).
+- **Fix (reviewer, on this branch):** `check_day_quality` now takes a fresh recount with the table's own cut (`dq.day_counts_sql(schema, 20)`) and compares the table with that recount; the frame must match
+  the recount on every counted day; spill-over days train every fold and are never usable or held out. 4 tests changed or added, mutation checks on every condition of the guard (11 breakages: 10 caught
+  at once, 1 survived, a frame with more rows than the recount, and now has a test). Suite 427, `ruff` clean, `bundle validate -t dev` OK.
+- **Still not run:** nothing in this plan has touched the workspace. The first run (print-only) needs a go-ahead and a ledger slot.

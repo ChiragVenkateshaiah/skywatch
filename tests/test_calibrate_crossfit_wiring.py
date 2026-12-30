@@ -23,6 +23,9 @@ def test_refuses_without_a_fresh_gold_day_quality():
     assert "tableExists(QUALITY_TABLE)" in NB and "raise rs.DayQualityError" in NB
     assert "rs.check_day_quality(" in NB
     assert NB.index("rs.check_day_quality(") < NB.index("rs.crossfit_width(")      # the guard runs before any fit
+    assert "dq.day_counts_sql(STREAM, 20)" in NB and "from lib import dq" in NB     # the same 20-touchdown cut as gold_day_quality
+    call = [l for l in NB.splitlines() if "rs.check_day_quality(" in l][0]
+    assert "COUNTED" in call and "frame_counts" in call                            # the guard compares a fresh recount AND the frame
 
 
 def test_frame_filters_match_the_experiment_runner():
