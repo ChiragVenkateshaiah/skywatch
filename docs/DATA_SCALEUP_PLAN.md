@@ -188,3 +188,17 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
 - **Open question for the user.** Should training exclude thin days (join to `usable`)? Today the 6 thin
   days are left out of the experiment arms by hand, but `gold_arrival_tracks` and any model that reads it
   without a day list still include them. Not implemented; changing it would alter what models train on.
+
+### 2026-12-30: `gold_day_quality` created by a small one-off, without the full gold rebuild
+- **Why a one-off:** `build_gold.py mode=full` also rebuilds every gold table from all of history, including the model training tables (`CREATE OR REPLACE`),
+  so it is not "one new small table". The user chose the small one-off instead.
+- **Built:** `src/gold_day_quality_once.py` + job `skywatch_gold_day_quality` (on demand, `write=false` by default). It calls the tested
+  `lib.dq.day_quality_dataframe` on the existing `gold_arrival_tracks` and `gold_touchdowns` and, with `write=true`, does `CREATE OR REPLACE TABLE
+  skywatch.stream.gold_day_quality` and nothing else (same table properties as the gold build). 4 tests, 7 deliberate breakages all caught.
+- **Ran:** print-only 07:19 UTC, then `write=true` 07:20 UTC, both `SUCCESS`. **Read back from the table:** 44 days (2023-01-01 to 2026-12-01), **38 usable, 6 thin**,
+  the same split as the 2026-12-10 measurement. Thin days (all below 16,500 rows and about 54 to 62 % confirmed): 2025-09-01, 2025-11-01, 2026-01-01,
+  2026-03-01, 2026-05-01, 2026-06-01.
+- **Changed in the workspace:** one new table `skywatch.stream.gold_day_quality`; one new job; the bundle was deployed from this branch (workspace files now match it).
+  **No other gold table, model, alias or job was touched**, and nothing reads the new table yet.
+- **Still open (docs/THIN_DAY_EXCLUSION_PLAN.md):** the filter itself (decided: opt-in `day_filter`, default `all`, refuse on missing or stale) is not built; the
+  staleness rule, thresholds, held-out-day rule and approval of one filtered retrain are undecided.
