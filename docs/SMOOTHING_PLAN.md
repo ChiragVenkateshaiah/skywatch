@@ -111,3 +111,11 @@ Next: step 2 (code and tests, no compute). Step 4 needs compute and a go-ahead, 
 - **NOT done:** the spec stays in `experiments/_drafts/` until the user reviews this code (D5). No experiment ran. Scoring (`score_eta.py`) does not
   compute smoothed features yet: precondition 2 (one definition for training and live) is met by sharing `lib/smoothing.py`, but the live path is step 6.
 - **Step 4 would change:** one new results table `skywatch.ml.m1_smoothing`, one extra window query, compute quota (9 fits).
+
+### 2026-12-30: spec moved to `experiments/m1_smoothing.yml`, fits listed, NOT run (user: "dry-run only")
+- Decision D5 changed by the user from "move only after code review" to "move now, no compute". The spec file is now where the runner reads it.
+- `spec.load` accepts it: 38 days, 8 held out, arms B, S180, S300, windows {180, 300} s, **9 fits** (fold 0 x 3 arms x 3 seeds). Spec hash
+  `06f1b2844685f741`: from now on the file is frozen; any edit changes the hash and is a new version of this plan, not an edit.
+- **Nothing ran:** no job, no results table (`skywatch.ml.m1_smoothing` does not exist), no compute. To run it later:
+  `databricks bundle run skywatch_experiment -t dev --var=experiment=m1_smoothing` (uses compute quota; needs its own go-ahead).
+- Still unchecked: that `snapshot_ts` is on whole seconds (one read-only query before the run).

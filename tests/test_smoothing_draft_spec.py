@@ -7,7 +7,7 @@ import yaml
 from lib.experiments import spec
 
 ROOT = Path(__file__).resolve().parents[1]
-DRAFT = ROOT / "experiments" / "_drafts" / "m1_smoothing.yml"
+DRAFT = ROOT / "experiments" / "m1_smoothing.yml"
 LC = ROOT / "experiments" / "m1_learning_curve.yml"
 NEW = {f"{a}_sm{w}_{b}" for w in (180, 300) for a, b in (("gs", "kt"), ("vrate", "fpm"), ("closure", "kt"), ("turn_rate", "dps"))}
 
@@ -23,11 +23,12 @@ def iso(d):
     return d.isoformat() if hasattr(d, "isoformat") else str(d)
 
 
-def test_the_draft_loads_but_stays_out_of_the_runner_folder_until_the_user_reviews_the_code():
-    """Step 2 registered the columns, so the loader accepts the draft. Decision D5: it moves to experiments/ only after
-    the user reviews the code, so it must still sit in _drafts/ and must not exist as experiments/m1_smoothing.yml."""
-    assert DRAFT.parent.name == "_drafts" and not (ROOT / "experiments" / "m1_smoothing.yml").exists()
-    assert spec.load(DRAFT).name == "m1_smoothing"
+def test_the_spec_moved_to_the_runner_folder_and_loads_but_has_not_been_run():
+    """2026-12-30: the user chose 'move the spec, list the fits, no compute'. It now sits where the runner reads it. It has no results
+    table yet (nothing ran); the result is written into docs/SMOOTHING_PLAN.md only after a run."""
+    assert DRAFT.parent.name == "experiments" and not (ROOT / "experiments" / "_drafts" / "m1_smoothing.yml").exists()
+    e = spec.load(DRAFT)
+    assert e.name == "m1_smoothing" and len(e.fits()) == 9
 
 
 def test_it_loads_once_the_columns_are_known(known):

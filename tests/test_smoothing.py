@@ -219,13 +219,15 @@ def test_spark_later_reports_never_change_earlier_values(spark):
 
 # ---------------------------------------------------------------------------------- spec and runner wiring
 def test_the_spec_loader_knows_the_columns_and_the_draft_loads():
-    e = spec.load(ROOT / "experiments" / "_drafts" / "m1_smoothing.yml")
+    e = spec.load(ROOT / "experiments" / "m1_smoothing.yml")
     assert e.needs_smoothing() and e.smoothing_windows() == {180, 300} and not e.needs_weather()
     assert e.arms["S180"] == sm.smoothed_columns(180) and e.arms["S300"] == sm.smoothed_columns(300)
 
 
 def test_existing_specs_do_not_ask_for_smoothing():
     for f in (ROOT / "experiments").glob("*.yml"):
+        if f.name == "m1_smoothing.yml":
+            continue                                     # the one spec that asks for smoothing, on purpose
         if "\narms:" in f.read_text():
             e = spec.load(f)
             assert not e.needs_smoothing() and e.smoothing_windows() == set(), f.name
