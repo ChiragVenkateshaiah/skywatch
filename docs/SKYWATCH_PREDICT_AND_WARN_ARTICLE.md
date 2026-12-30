@@ -6,7 +6,7 @@
 
 ---
 
-At [EVENT NAME], Databricks field engineers gave one piece of advice to builders: don't just build a model that predicts. Build something that also **notifies you before something happens**.
+At Databricks Builder Launchpad 2.0, Databricks field engineers gave one piece of advice to builders: don't just build a model that predicts. Build something that also **notifies you before something happens**.
 
 That fit a project I already had. SkyWatch is an arrival manager for Atlanta (KATL), built on Databricks Free Edition. Its Model 1 predicts how many minutes a landing aircraft has left. It is a demo of a business case, not a product, and Databricks has not endorsed it in any way.
 
@@ -68,7 +68,7 @@ If you ship a prediction, how do you tell users how wrong it can be, and what te
 
 *Built on Databricks Free Edition. SkyWatch is a demo project, not for operational use, and not endorsed by Databricks. Data: ADS-B Exchange sample archive (non-commercial license). Numbers come from a few held-out days of one source.*
 
-**Repo:** [REPO LINK]
+**Repo:** https://github.com/ChiragVenkateshaiah/skywatch
 
 #Databricks #MachineLearning #MLOps #DataEngineering
 
@@ -76,8 +76,8 @@ If you ship a prediction, how do you tell users how wrong it can be, and what te
 
 ## Open points for the author
 
-1. **Event name:** replace `[EVENT NAME]` (not in the repo docs).
-2. **Repo link:** replace `[REPO LINK]`.
+1. ~~**Event name**~~ Done 2026-12-30: "Databricks Builder Launchpad 2.0", as given by the author (not in the repo docs).
+2. ~~**Repo link**~~ Done 2026-12-30: https://github.com/ChiragVenkateshaiah/skywatch, as given by the author. **Check before publishing that the repository is public**; a post that links a private repo gives readers a dead link.
 3. **Screenshot:** needs the App restarted and the range visible, then stopped again. Per `docs/roadmap_fde.md` M0. If it is not done, delete the placeholder and the "13 min (11–16)" mention is still labelled "built, not deployed".
 4. **Example numbers disagree in the docs.** `M1_RANGE_SHIP_PLAN.md` section 1 writes "13 min (11–15)"; its Step 4 part A (the actual `eta_text`, half-up rounding) writes "13 min (11–16)". With a 2.2765 half-width, 13 gives 10.72 to 15.28, which would round to 11–15. I used 11–16 as the format example only. Check against the real tooltip before publishing.
 5. **LinkedIn:** you type `@Databricks` yourself. Put the Databricks logo (`docs/media/brand/databricks-primary-lockup-full-color-white.svg`) on the thumbnail; the post must not suggest endorsement.
