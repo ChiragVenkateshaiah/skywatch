@@ -264,3 +264,10 @@ and no v2 run until each gets a go-ahead.
 **Reviewer caveat (2026-12-29):** v2 rewords B03 and B05 so the question text itself states the answer shape ("a single flight",
 "list the callsigns, not a count"), which makes them easier than in v1. v2 results are not comparable with v1, and a v2 pass must not be
 reported as "B03 and B05 now work in general".
+
+**2026-12-30, decisions V2-D2 and V2-D4: APPROVED by the user.**
+- **V2-D4 done:** `run_benchmarks.py` takes the benchmark file as an argument (default stays v1) and refuses a file whose `approval.approved` is not true. Not run.
+- **V2-D2 approved in principle:** adding `next_arrival` and `arrivals_surely_within` to the space is allowed **when the workspace allows runs again, and
+  only with a final go-ahead from the user at that time** (it changes the workspace and uses the Genie allowance). Nothing was applied.
+- **V2-D3 still open** (if Genie still lists several flights for B03, accept the miss or try removing `arrivals_in_next` for "next" questions, which makes v3).
+- `build_space.py` still reads `functions.sql` and `instructions.txt` whole, so do not rebuild the space from this branch before the final go-ahead.

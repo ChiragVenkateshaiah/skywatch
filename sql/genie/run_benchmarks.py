@@ -1,5 +1,7 @@
-"""Run sql/genie/benchmarks.json against the Genie space via the conversation API (run from the repo root:
-   python sql/genie/run_benchmarks.py). Auto items: compares Genie result values with the reference SQL;
+"""Run a benchmark file against the Genie space via the conversation API (run from the repo root:
+   python sql/genie/run_benchmarks.py [path]; the path defaults to sql/genie/benchmarks.json, v1. For v2 pass
+   sql/genie/benchmarks_v2.json. A file with an `approval` block is refused unless `approval.approved` is true.
+   Running it asks Genie real questions: it needs a go-ahead, and the workspace must allow runs). Auto items: compares Genie result values with the reference SQL;
    manual items print the answer for a person to read. Known limit: if the reference query returns no rows
    (seen once, B04 in run 3), re-run that reference by hand before scoring."""
 import json, subprocess, sys, time
@@ -15,7 +17,11 @@ def rows(sql):
 def norm(v):
     try: return round(float(v),1)
     except Exception: return str(v).strip().lower()
-B=json.load(open("sql/genie/benchmarks.json"))["benchmarks"]
+PATH=sys.argv[1] if len(sys.argv)>1 else "sql/genie/benchmarks.json"
+DOC=json.load(open(PATH))
+if "approval" in DOC and DOC["approval"].get("approved") is not True:
+    sys.exit(f"{PATH}: pass bar not approved; refusing to run")
+B=DOC["benchmarks"]
 out=[]
 for b in B:
     d=api("post",f"/api/2.0/genie/spaces/{SP}/start-conversation",{"content":b["question"]})

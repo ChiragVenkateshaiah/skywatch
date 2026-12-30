@@ -250,3 +250,10 @@ def test_v2_has_no_crew_or_gate_numbers_and_keeps_manual_crew_question():
     for b in d["benchmarks"]:
         if b["kind"] == "auto":
             assert "crew" not in b["reference_sql"].lower() and "gate" not in b["reference_sql"].lower()
+
+
+def test_run_benchmarks_takes_the_file_as_an_argument_and_refuses_an_unapproved_one():
+    src = (GENIE / "run_benchmarks.py").read_text()
+    assert 'sys.argv[1] if len(sys.argv)>1 else "sql/genie/benchmarks.json"' in src     # v1 stays the default
+    assert 'DOC["approval"].get("approved") is not True' in src and "refusing to run" in src
+    assert 'open("sql/genie/benchmarks.json")' not in src                               # no hard-coded path left
