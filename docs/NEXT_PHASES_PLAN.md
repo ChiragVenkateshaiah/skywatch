@@ -176,4 +176,10 @@ Each item ends with a written result, including a miss.
   the champion v9's 1.139 (+6.7 %, bar 2.0 %). `promote_eta` ran with `apply=false`: verdict PASS, audit row written, **`@champion` is still v9**. Caveats written next to the number: the challenger
   also trained on days loaded after v9 was built (so the thin-day filter is not the only difference), the gate is one held-out day, and **v13 has no stored range width**: a promotion without a
   width would make the App and briefing fall back to plain ETAs (plan rule 3.3), so a width calibration must come first. Next: the control retrain (`day_filter=all`) to separate the filter from the extra days.
+- **2026-12-30, step 3.1 control: the thin-day filter shows no measurable effect.** Control retrain `day_filter=all` (run 391829146943226, 10:02 to 10:35 UTC) registered **v14**, test MAE **1.061**;
+  the filtered v13 had 1.063 (difference 0.002 min, 0.2 %). Gate dry run for v14 (10:36 UTC, `apply=false`): **PASS**, 1.061 vs champion v9 1.139 (+6.9 %); audit row written; **`@champion` still v9**.
+  Reading: the roughly 7 % gain over v9 comes from retraining on the current, larger data, **not** from dropping the 6 thin days. Same limits as before: one held-out day, one seed per fit.
+  Consequences: the filter stays opt-in with default `all` (no evidence to switch it on); a **promotion of a retrained model needs its own decision**, and **neither v13 nor v14 has a range width**. The usual way
+  to get one (calibrate on days the model never saw) has too few days here: v14 was trained on every day before 2026-09-01, so only the test day and the three later days (2026-10-01, 11-01, 12-01) are unseen.
+  A calibration design for that is a decision, not yet made.
 

@@ -14,6 +14,6 @@ and 1 by the user (app keepalive). The filtered `train_eta` run (id 261160957228
 |---|---|---|---|---|
 | 1 | 2026-12-30 08:14 (run 272520386828078) | `skywatch_promote_eta` (apply=false, dry run) | gate for the filtered retrain: challenger v13 (day_filter=usable) vs champion v9 | `SUCCESS`; gate **PASS**: overall MAE 1.063 vs 1.139 (+6.7 %), `promotion_audit` row written, `applied=false`, champion still v9 |
 | 2 | 2026-12-30 08:3x | `skywatch_train_eta` with `day_filter=all` (control) | same data and test day as v13, all days; it moved `@challenger` from v13 to the new version v14 (v13 stays as a version) | run 391829146943226, 10:02 to 10:35 UTC, `SUCCESS`: **v14, test MAE 1.061** (day_filter=all) vs v13 1.063 (usable) |
-| 3 | 2026-12-30 10:4x | `skywatch_promote_eta` (apply=false, dry run) | gate for the control v14 (day_filter=all) vs champion v9 | (pending: update after the run) |
+| 3 | 2026-12-30 10:35 | `skywatch_promote_eta` (apply=false, dry run) | gate for the control v14 (day_filter=all) vs champion v9 | `SUCCESS`; gate **PASS**: overall MAE 1.061 vs 1.139 (+6.9 %), audit row written, `applied=false`, champion still v9 |
 
-**Used 3 of 10** (run 3 started, result pending)
+**Used 3 of 10** (window to 2027-01-06 08:00 UTC). Next planned: M3 Gate B (1 run), then the smoothing experiment.
