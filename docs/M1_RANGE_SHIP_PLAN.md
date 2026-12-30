@@ -292,3 +292,27 @@ commit, and `next_arrivals` no longer returns the range columns (verified by a r
 stays `chat-v2.3.0-draft` and the SQL change stays in history; nothing is shipped.
 **Open decisions for the user:** (1) accept the miss and park part B; or (2) version the golden set (fix `live-04` to accept the earliest touchdown by
 time or by minutes) and re-run on fresh live data, where the two orders agree.
+
+### Step 4, part B: second golden run set on a single-snapshot run (2026-12-30): still a MISS by the same bar, narrowly
+Why a second set: set 1 was invalid for `live-04` because the scored run mixed positions 14 minutes apart (`score_eta` scores each aircraft's latest report
+within `freshness_min` = 20 min of the newest position; the stale `N8139H`, 9.6 min away at 23:59, ranked first while `DAL3143` had 1.2 min).
+**Change of data only:** `skywatch_score_eta` run once with `freshness_min = 1`: **64 aircraft, 0.0 min spread, all with a range**, model v9
+(scored_at 2026-12-30T07:01:31Z, still the December replay). Same bar, same 46 items, same draft prompt `chat-v2.3.0-draft`, same wrapper, `--snapshot`.
+
+| Run | All items | Original 44 | `rng-01` / `rng-02` | `live-04` | Failing items |
+|---|---|---|---|---|---|
+| 1 | 45/46 | 43/44 | pass / pass | pass | `doc-05` (tool choice: skipped `search_docs`) |
+| 2 | 46/46 | 44/44 | pass / pass | pass | none |
+| 3 | 44/46 | **42/44** | pass / pass | pass | `doc-05`, `doc-06` (tool choice) |
+
+**Verdict by the bar fixed before the first run (originals at least 43/44 in every run, range items in all 3): MISSED, by one point in run 3.**
+The range items and `live-04` pass 3 of 3 on valid data, grounded answers 44/44 in all runs, refusals and tool use otherwise steady. The only failures are the
+known flaky `doc-05` / `doc-06` pair (the model skips `search_docs` about one time in three; CHAT_KNOWLEDGE_PLAN), which has nothing to do with the range.
+The project's own history counts a 42/44 run as below the ship bar (the earlier candidate "not deployed", CHAT_KNOWLEDGE_PLAN 2026-10-24), so the bar is not
+reinterpreted after the fact. Not claimed: that the range does no harm to the doc questions (the pair also failed 1 or 2 times in set 1 and in v2.2.x).
+**Actions:** live chat tools reverted again (`skywatch_chat_setup` from the part-A-only commit; read-back shows no range columns); App chat is still `chat-v2.2.3`;
+the prompt stays `chat-v2.3.0-draft`; nothing shipped. **Side effect that stays:** the 64-aircraft run is now the latest run in `predictions` (App map and
+briefing use it).
+**Options for the user:** (1) park part B until the `doc-05` / `doc-06` reliability is fixed as its own versioned prompt change with its own gate;
+(2) run a third set as a new, separately pre-registered attempt (not to be used to overturn this miss); (3) ship the range in the chat anyway, as an
+explicit exception to the bar, with this table as the evidence.
