@@ -24,7 +24,7 @@ from typing import Any
 
 import pandas as pd
 
-from lib import grounding
+from lib import grounding, range_text
 
 WINDOWS_MIN = (10, 30)       # "predicted to land within N minutes" buckets
 BIN_MINUTES = 15
@@ -52,12 +52,18 @@ def _inbound(preds: pd.DataFrame | None) -> dict[str, Any] | None:
     out: dict[str, Any] = {"count": int(len(preds))}
     for w in WINDOWS_MIN:
         out[f"within_{w}_min"] = int((eta <= w).sum())
-    out["next"] = [
-        {"callsign": str(r.callsign).strip() or str(r.icao), "eta_min": round(float(r.eta_), 1)}
-        for r in order.itertuples()
-        if pd.notna(r.eta_)
-    ]
+    out["next"] = [_next_entry(r) for r in order.itertuples() if pd.notna(r.eta_)]
     return out
+
+
+def _next_entry(r) -> dict[str, Any]:
+    """One 'next to land' entry. The range (whole minutes, rounded once here like every other fact) is
+    included only when both ends exist and make sense; an older predictions frame has no such columns."""
+    entry: dict[str, Any] = {"callsign": str(r.callsign).strip() or str(r.icao), "eta_min": round(float(r.eta_), 1)}
+    rng = range_text.range_ints(getattr(r, "eta_lo_min", None), getattr(r, "eta_hi_min", None))
+    if rng is not None:
+        entry["eta_lo_min"], entry["eta_hi_min"] = rng
+    return entry
 
 
 def _demand(fc: pd.DataFrame | None, aar_per_hour: float) -> dict[str, Any] | None:
@@ -160,6 +166,7 @@ Terms:
 - "inbound" aircraft are still in the air.
 - "arrivals_seen_by_skywatch_today" counts only landings SkyWatch observed while it was collecting data; it is NOT the airport's total for the day. If you mention it, say "SkyWatch has seen N landings today", never "N arrivals so far today".
 - "predicted" values are the forecast; "upper" values are the high end of its range, not the expected value.
+- A "next" aircraft may have eta_lo_min and eta_hi_min: the lowest and highest minutes to touchdown that are likely. If you name that aircraft's time, add its range as "about X to Y minutes" with those two numbers exactly as given. Never call it certain or a guarantee, and never state a percentage for it.
 - "headroom" is capacity minus the predicted peak; negative means over capacity.
 - "bins" are 15-minute periods.
 Rules:
@@ -237,7 +244,8 @@ def template_briefing(facts: dict[str, Any]) -> str:
         out.append(f"No aircraft are inbound to {apt}.")
     else:
         nxt = inb["next"][0] if inb["next"] else None
-        first = f" First is {nxt['callsign']} in {nxt['eta_min']} minutes." if nxt else ""
+        span = f" (about {nxt['eta_lo_min']} to {nxt['eta_hi_min']})" if nxt and "eta_lo_min" in nxt else ""
+        first = f" First is {nxt['callsign']} in {nxt['eta_min']} minutes{span}." if nxt else ""
         out.append(
             f"{inb['count']} {_plural(inb['count'], 'aircraft is', 'aircraft are')} inbound to {apt}: "
             f"{inb['within_10_min']} predicted to land within 10 minutes and "

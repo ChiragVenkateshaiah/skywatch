@@ -33,6 +33,7 @@ try:
     dbutils.widgets.text("min_predictions_for_performance", "20")
     dbutils.widgets.text("mae_regression_pct", "20.0")
     dbutils.widgets.text("freshness_stale_hours", "24")
+    dbutils.widgets.text("min_rows_for_coverage", "200")
     STREAM = dbutils.widgets.get("stream_schema")
     READ_STREAM = dbutils.widgets.get("read_stream_schema").strip() or STREAM
     MODEL_NAME = dbutils.widgets.get("eta_model_name")
@@ -42,11 +43,13 @@ try:
     MIN_PREDICTIONS = int(dbutils.widgets.get("min_predictions_for_performance"))
     MAE_REGRESSION_PCT = float(dbutils.widgets.get("mae_regression_pct"))
     FRESHNESS_STALE_HOURS = float(dbutils.widgets.get("freshness_stale_hours"))
+    MIN_COVERAGE_ROWS = int(dbutils.widgets.get("min_rows_for_coverage"))
 except Exception:
     STREAM, MODEL_NAME, APT_ICAO = "skywatch.stream", "skywatch.ml.eta_touchdown", "KATL"
     READ_STREAM = STREAM
     DRIFT_WINDOW_DAYS, MIN_ROWS, MIN_PREDICTIONS = 7, 200, 20
     MAE_REGRESSION_PCT, FRESHNESS_STALE_HOURS = 20.0, 24.0
+    MIN_COVERAGE_ROWS = 200
 
 CATALOG = STREAM.split(".")[0]
 HEALTH_TABLE = f"{CATALOG}.ml.model_health"
@@ -161,6 +164,35 @@ if champion_version:
               f"the last {DRIFT_WINDOW_DAYS}d (need >= {MIN_PREDICTIONS}) — insufficient data")
 else:
     print("performance: skipped, no @champion")
+
+# COMMAND ----------
+# MAGIC %md ## 3b. Range coverage — do the shown ranges still hold? (docs/M1_RANGE_SHIP_PLAN.md §3.5)
+# MAGIC Share of scored rows for the champion, in the drift window, whose actual error was inside the range
+# MAGIC that was shown (`predictions_scored.covered`). Rows shown without a range (`covered` is NULL) are left out.
+# MAGIC Below 70 % with at least 200 rows is `significant`; fewer rows is `insufficient_data`, shown as such.
+# MAGIC In the demo this is mostly `insufficient_data` (live scoring is paused); the replay check covers that.
+
+# COMMAND ----------
+from lib.range_ship import coverage_health_rows
+
+if champion_version:
+    try:
+        cov = spark.sql(f"""
+            SELECT to_date(scored_at) AS d, count(*) AS n, sum(CASE WHEN covered THEN 1 ELSE 0 END) AS n_cov
+            FROM {STREAM}.predictions_scored
+            WHERE model_version = {champion_version} AND scored_at >= '{cutoff}' AND covered IS NOT NULL
+            GROUP BY 1
+        """).toPandas()
+        per_day = {str(r.d): (int(r.n_cov), int(r.n)) for r in cov.itertuples()}
+        cov_rows = coverage_health_rows(per_day, now, min_rows=MIN_COVERAGE_ROWS)
+        rows.extend(cov_rows)
+        print(f"coverage: {cov_rows[0]['severity']} — {cov_rows[0]['detail']}")
+    except Exception as e:  # noqa: BLE001 — table has no `covered` column yet (before the first range scoring run)
+        if "covered" not in str(e).lower():
+            raise
+        print("coverage: predictions_scored has no `covered` column yet — skipped")
+else:
+    print("coverage: skipped, no @champion")
 
 # COMMAND ----------
 # MAGIC %md ## 4. Freshness / volume

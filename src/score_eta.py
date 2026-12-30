@@ -11,6 +11,9 @@
 # MAGIC - `predictions` is append-only (`scored_at` per run) so accuracy can be measured later.
 # MAGIC - `predictions_scored` joins past predictions to actual `gold_touchdowns` — the numbers
 # MAGIC   behind the dashboard's accuracy tile.
+# MAGIC - Range (docs/M1_RANGE_SHIP_PLAN.md step 3): `eta_lo_min` / `eta_hi_min` / `halfwidth_min` come from the
+# MAGIC   width stored for exactly this model version in `<catalog>.ml.eta_interval`. No row for the version (or no
+# MAGIC   table, as in staging) means NULL columns: the notebook never invents a width.
 # MAGIC - Also exports the champion model to `/Volumes/{catalog}/ml/models/` every run — how the
 # MAGIC   App's click-to-predict panel loads it (see step 1b; UC's per-model `EXECUTE` grant isn't
 # MAGIC   available on this metastore).
@@ -160,6 +163,20 @@ score_pdf["predicted_touchdown_ts"] = (
     score_pdf["snapshot_ts"] + pd.to_timedelta(score_pdf["predicted_eta_min"], unit="m")
 )
 score_pdf["model_version"] = MODEL_VERSION
+
+from lib import range_ship as rs  # noqa: E402
+
+INTERVAL_TABLE = f"{CATALOG}.ml.eta_interval"
+_widths = (spark.table(INTERVAL_TABLE).select("model_version", "halfwidth_min").toPandas().to_dict("records")
+           if spark.catalog.tableExists(INTERVAL_TABLE) else [])
+HALF_WIDTH = rs.pick_halfwidth(_widths, MODEL_VERSION)
+_lo, _hi, _half = rs.range_for(score_pdf["predicted_eta_min"], HALF_WIDTH)
+nan = float("nan")
+score_pdf["eta_lo_min"] = _lo if _lo is not None else nan
+score_pdf["eta_hi_min"] = _hi if _hi is not None else nan
+score_pdf["halfwidth_min"] = _half if _half is not None else nan
+print(f"range: +/- {HALF_WIDTH:.3f} min (v{MODEL_VERSION}, {INTERVAL_TABLE})" if HALF_WIDTH is not None
+      else f"range: none, no width stored for v{MODEL_VERSION} in {INTERVAL_TABLE}")
 score_pdf["scored_at"] = dt.datetime.now(dt.timezone.utc)
 
 # write the full feature vector + lat/lon too — the Arrival Manager App reads it for the
@@ -168,9 +185,12 @@ score_pdf = score_pdf.copy()
 score_pdf["phase"] = score_pdf["phase"].astype(str)   # Categorical -> str for Spark
 out_cols = [
     "scored_at", "model_version", "icao", "callsign", "ac_type", "apt_icao", "snapshot_ts",
-    "lat", "lon", "predicted_eta_min", "predicted_touchdown_ts", *ETA_FEATURES,
+    "lat", "lon", "predicted_eta_min", "predicted_touchdown_ts",
+    "eta_lo_min", "eta_hi_min", "halfwidth_min", *ETA_FEATURES,
 ]
 out = spark.createDataFrame(score_pdf[out_cols])
+for _c in ("eta_lo_min", "eta_hi_min", "halfwidth_min"):      # pandas NaN -> SQL NULL (no width = no range)
+    out = out.withColumn(_c, F.when(F.isnan(F.col(_c)), F.lit(None).cast("double")).otherwise(F.col(_c)))
 (out.write.mode("append").option("mergeSchema", "true")
     .saveAsTable(f"{STREAM}.predictions"))
 
@@ -183,15 +203,23 @@ display(out.orderBy("predicted_touchdown_ts")
 # MAGIC %md ## 4. Score past predictions against actual touchdowns
 
 # COMMAND ----------
+from lib import range_ship as rs  # noqa: E402  (also imported in section 3, which can exit early)
+
+# covered = the actual time fell inside the range that was shown; NULL when no range was shown
+COVERED_SQL = rs.covered_sql(
+    "(p.predicted_eta_min - (unix_timestamp(td.touchdown_ts) - unix_timestamp(p.snapshot_ts)) / 60.0)",
+    "p.halfwidth_min")
 spark.sql(f"""
 CREATE OR REPLACE TABLE {STREAM}.predictions_scored AS
 SELECT
   p.scored_at, p.model_version, p.icao, p.callsign, p.ac_type, p.apt_icao,
   p.snapshot_ts, p.dist_to_apt_nm, p.predicted_eta_min, p.predicted_touchdown_ts,
+  p.eta_lo_min, p.eta_hi_min, p.halfwidth_min,
   td.touchdown_ts                                                                 AS actual_touchdown_ts,
   (unix_timestamp(td.touchdown_ts) - unix_timestamp(p.snapshot_ts)) / 60.0        AS actual_eta_min,
   p.predicted_eta_min
-    - (unix_timestamp(td.touchdown_ts) - unix_timestamp(p.snapshot_ts)) / 60.0    AS error_min
+    - (unix_timestamp(td.touchdown_ts) - unix_timestamp(p.snapshot_ts)) / 60.0    AS error_min,
+  {COVERED_SQL}                                                                   AS covered
 FROM {STREAM}.predictions p
 JOIN {READ_STREAM}.gold_touchdowns td
   ON td.icao = p.icao

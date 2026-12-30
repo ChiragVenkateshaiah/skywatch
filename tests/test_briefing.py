@@ -238,3 +238,61 @@ def test_template_leads_with_emergency_then_surge():
 def test_template_empty_sky_wording():
     text = template_briefing(_facts(**SCENARIOS["empty_sky"]))
     assert "No aircraft are inbound to KATL." in text
+
+
+# ------------------------------------------------------------------------------ range (M1 range ship, step 4)
+def _preds_ranged(etas, half=2.3):
+    df = _preds(etas)
+    df["eta_lo_min"] = [max(e - half, 0.0) for e in etas]
+    df["eta_hi_min"] = [e + half for e in etas]
+    return df
+
+
+class TestRangeInBriefing:
+    def test_next_entry_carries_whole_minute_range(self):
+        f = _facts(preds=_preds_ranged([13.2, 20.0, 30.0]))
+        assert f["inbound"]["next"][0] == {"callsign": "DAL100", "eta_min": 13.2, "eta_lo_min": 11, "eta_hi_min": 16}
+
+    def test_range_clipped_at_zero_is_zero(self):
+        f = _facts(preds=_preds_ranged([1.2]))
+        assert (f["inbound"]["next"][0]["eta_lo_min"], f["inbound"]["next"][0]["eta_hi_min"]) == (0, 4)
+
+    def test_frame_without_range_columns_still_works(self):
+        f = _facts(preds=_preds([13.2]))
+        assert f["inbound"]["next"][0] == {"callsign": "DAL100", "eta_min": 13.2}
+
+    def test_nan_or_inverted_range_is_left_out(self):
+        df = _preds_ranged([13.2, 20.0])
+        df.loc[0, "eta_lo_min"] = float("nan")
+        df.loc[1, "eta_hi_min"] = 1.0                                    # hi < lo
+        nxt = _facts(preds=df)["inbound"]["next"]
+        assert all("eta_lo_min" not in n for n in nxt)
+
+    def test_template_says_the_range_and_passes_its_own_check(self):
+        facts = _facts(preds=_preds_ranged([13.2, 20.0, 30.0]))
+        text = template_briefing(facts)
+        assert "First is DAL100 in 13.2 minutes (about 11 to 16)." in text
+        assert check_briefing(text, facts).passed
+
+    def test_template_without_a_range_is_unchanged(self):
+        facts = _facts(preds=_preds([13.2, 20.0]))
+        assert "First is DAL100 in 13.2 minutes." in template_briefing(facts)
+
+    def test_check_accepts_the_range_and_rejects_an_invented_one(self):
+        facts = _facts(preds=_preds_ranged([13.2, 20.0, 30.0]))
+        good = "DAL100 lands in 13.2 minutes, about 11 to 16 minutes."
+        bad = "DAL100 lands in 13.2 minutes, about 9 to 18 minutes."
+        assert check_briefing(good, facts).passed
+        r = check_briefing(bad, facts)
+        assert not r.passed
+
+    def test_prompt_tells_the_model_how_to_use_the_range(self):
+        from lib.briefing import SYSTEM_PROMPT
+        assert "eta_lo_min" in SYSTEM_PROMPT and "eta_hi_min" in SYSTEM_PROMPT
+        assert "never state a percentage" in SYSTEM_PROMPT and "never call it certain" in SYSTEM_PROMPT.lower()
+
+    def test_brief_ops_reads_the_range_columns(self):
+        from pathlib import Path
+        text = (Path(__file__).resolve().parents[1] / "src" / "brief_ops.py").read_text()
+        line = next(ln for ln in text.splitlines() if ln.startswith('preds = latest("predictions"'))
+        assert "eta_lo_min" in line and "eta_hi_min" in line

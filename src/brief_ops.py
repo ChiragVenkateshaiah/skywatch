@@ -61,7 +61,7 @@ def latest(table: str, cols: str, where: str = "1 = 1"):
     """).toPandas()
 
 
-preds = latest("predictions", "callsign, icao, predicted_eta_min, scored_at")
+preds = latest("predictions", "callsign, icao, predicted_eta_min, eta_lo_min, eta_hi_min, scored_at")
 fc = latest("demand_forecast",
             "bin_start_ts, horizon_step, arrivals_so_far, predicted_mean, predicted_q90, scored_at")
 flags = latest("irregularity_flags", "kind, severity, callsign, icao, dist_to_apt_nm, scored_at",

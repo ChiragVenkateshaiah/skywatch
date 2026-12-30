@@ -1,0 +1,29 @@
+# SkyWatch — M1 range replay check (src/replay_coverage.py, docs/M1_RANGE_SHIP_PLAN.md decision D3b).
+# On demand, no schedule. `write=false` only prints; `write=true` appends coverage_replay rows to skywatch.ml.model_health.
+#   databricks bundle run skywatch_replay_coverage -t dev            (print only)
+#   databricks bundle run skywatch_replay_coverage -t dev --params write=true
+
+resources:
+  jobs:
+    skywatch_replay_coverage:
+      name: skywatch-replay-coverage
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      tags:
+        project: skywatch
+        component: ml
+      parameters:
+        - name: write
+          default: "false"
+      tasks:
+        - task_key: replay
+          notebook_task:
+            notebook_path: ../src/replay_coverage.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              model_name: ${var.catalog}.ml.eta_touchdown
+              model_alias: champion
+              n_check: "3"
+              write: "{{job.parameters.write}}"
+      queue:
+        enabled: true

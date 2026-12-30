@@ -1,0 +1,29 @@
+# SkyWatch — M1 range width for the live champion (src/calibrate_interval.py, docs/M1_RANGE_SHIP_PLAN.md step 2).
+# On demand, no schedule. `write=false` only prints; `write=true` appends one row to skywatch.ml.eta_interval.
+#   databricks bundle run skywatch_calibrate_interval -t dev            (print only)
+#   databricks bundle run skywatch_calibrate_interval -t dev --params write=true
+
+resources:
+  jobs:
+    skywatch_calibrate_interval:
+      name: skywatch-calibrate-interval
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      tags:
+        project: skywatch
+        component: ml
+      parameters:
+        - name: write
+          default: "false"
+      tasks:
+        - task_key: calibrate
+          notebook_task:
+            notebook_path: ../src/calibrate_interval.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              model_name: ${var.catalog}.ml.eta_touchdown
+              model_alias: champion
+              n_check: "3"
+              write: "{{job.parameters.write}}"
+      queue:
+        enabled: true
