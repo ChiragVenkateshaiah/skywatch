@@ -125,3 +125,9 @@ promotion gate (`lib/promotion.py` tolerances), recorded in `promotion_audit`, i
   on the same days for comparison. A control retrain with `day_filter=all` on the same data is needed to read the effect of the filter alone. **v13 has no range width** (`eta_interval`), so promoting it
   without a calibration would remove the range from the App and briefing.
 - Not applied, not promoted, filter default still `all`.
+
+### 2026-12-30: control retrain result: the filter shows no measurable effect
+- Control: `train_eta` with `day_filter=all` on the same data and test day (run 391829146943226, 10:02 to 10:35 UTC) registered **challenger v14**, `test_mae_min=1.061`, against v13 (`day_filter=usable`) at 1.063: a difference of
+  0.002 min (0.2 %). Gate dry run for v14 (10:36 UTC, `apply=false`): **PASS**, 1.061 vs champion v9 1.139 (+6.9 %); `@champion` is still v9.
+- Reading: the gain over v9 comes from retraining on the current, larger data, **not** from excluding the 6 thin days. One held-out day and one seed per fit: this says "no measurable effect here", not "the filter never matters".
+- Consequence for this plan: keep `day_filter` opt-in with default `all`; there is no evidence to enable it by default. The filter and `gold_day_quality` stay as tested, unused-by-default tools (the table is still useful for choosing experiment days).
