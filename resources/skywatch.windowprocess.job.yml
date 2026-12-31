@@ -1,0 +1,53 @@
+# SkyWatch — process a collection window and reconstruct the scoring (docs/COLLECTION_WINDOW_PLAN.md). On demand, no schedule. ONE run in the ledger.
+# Bronze/Silver pipeline -> Gold (serving mode, no reset: unlike skywatch_demo_refresh it clears nothing) -> as-of scoring (src/window_asof.py).
+#   databricks bundle run skywatch_window_process -t dev --params window_start=2026-12-31T19:00:00Z,window_end=2026-12-31T23:00:00Z
+#   ... add write=true to write the three separate window tables (default false: print only)
+# gold_hours must reach back to the window start from the time this runs (the window plus the wait; default 24 covers a next-day run).
+
+resources:
+  jobs:
+    skywatch_window_process:
+      name: skywatch-window-process
+      max_concurrent_runs: 1
+      timeout_seconds: 5400
+      tags:
+        project: skywatch
+        component: ml
+      parameters:
+        - name: window_start
+          default: ""
+        - name: window_end
+          default: ""
+        - name: write
+          default: "false"
+        - name: gold_hours
+          default: "24"
+      tasks:
+        - task_key: medallion
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.skywatch_medallion.id}
+            full_refresh: false
+
+        - task_key: gold
+          depends_on: [{task_key: medallion}]
+          notebook_task:
+            notebook_path: ../src/build_gold.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.stream_schema}
+              apt_elev_ft: ${var.apt_elev_ft}
+              mode: serving
+              serving_hours: "{{job.parameters.gold_hours}}"
+              serving_anchor_ts: ""
+
+        - task_key: asof
+          depends_on: [{task_key: gold}]
+          notebook_task:
+            notebook_path: ../src/window_asof.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              window_start: "{{job.parameters.window_start}}"
+              window_end: "{{job.parameters.window_end}}"
+              write: "{{job.parameters.write}}"
+      queue:
+        enabled: true

@@ -23,6 +23,7 @@ select = ["E9", "F"]
 "src/calibrate_interval.py" = ["F821"]
 "src/replay_coverage.py" = ["F821"]
 "src/score_demand.py" = ["F821"]
+"src/window_asof.py" = ["F821"]      # %run ./eta_features injects ETA_FEATURES, add_eta_features, eta_pandas
 "src/forecast_demand.py" = ["F821"]
 "src/promote_eta.py" = ["F821"]
 "src/promote_demand.py" = ["F821"]
