@@ -155,3 +155,9 @@ No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew o
   3. the reminder was sent and lost or filtered on the delivery side (the state history cannot show delivery).
 - **What this means for the plan:** the first-warning path is proven; **the reminder behaviour is not**. D4 stands: **no schedule until Gate B passes.** Options: (a) rerun once with the notification settings read back before the run, and a shorter reminder interval to cut the run to about 35 minutes; (b) drop the reminder from the design and rely on the first email plus the App's warning state, noting the change; (c) leave Gate B open. This needs the user's decision and, for (a), a ledger run (would be #7).
 - **Not claimed:** that the warning works on real traffic (that is Gate C), or that reminders work.
+
+### 2026-12-31: Decision (user): drop the 30-minute reminder for now
+- **Decision:** the second (reminder) email is removed from the design. The warning sends **one email when it starts**; the App shows the warning state meanwhile. No rerun now.
+- **How this is recorded:** the original Gate B bar (exactly 2 emails) was **missed**, and that stays on the record. Dropping the reminder is a **design change made after a miss**, not a pass of the original bar. What was proven: the first-warning email and the quiet replay (no email, alert OK). What was not proven and is now out of scope: reminders (the `retrigger_seconds` behaviour is unexplained).
+- **Open for the user:** does the reduced bar (one start email, nothing on a quiet replay) count as Gate B for rule D4 ("no schedule until Gate B passes")? Until the user says so, **no schedule is turned on.**
+- **Needed if the reminder is dropped:** `COOLDOWN_SECONDS` and the cooldown rule in `lib/warning_rule.py` become unused (the alert should not re-notify); a follow-up offline change with tests, not done yet.
