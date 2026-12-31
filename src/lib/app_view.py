@@ -88,3 +88,89 @@ def kpi_html(label: str, value: str, sub: str | None = None, hint: str | None = 
     title = f' title="{esc(hint)}"' if hint else ""
     subline = f'<div class="sw-kpi-sub">{esc(sub)}</div>' if sub else ""
     return f'<div class="sw-kpi"{title}><div class="sw-kpi-label">{esc(label)}</div><div class="sw-kpi-value">{esc(value)}</div>{subline}</div>'
+
+
+# ---- redesign helpers (docs/APP_REDESIGN_PLAN.md, stage 1) -----------------------------------------------------------------------
+LEVELS = ("ok", "warn", "bad", "info", "neutral")
+
+
+def _esc(t) -> str:
+    return html.escape(str(t), quote=True)
+
+
+def chip_html(text: str, level: str = "neutral", title: str | None = None) -> str:
+    if level not in LEVELS:
+        raise ValueError(f"chip level must be one of {LEVELS}, got {level!r}")
+    t = f' title="{_esc(title)}"' if title else ""
+    return f'<span class="sw-chip sw-chip-{level}"{t}>{_esc(text)}</span>'
+
+
+def header_html(title: str, subtitle: str | None = None, chips: list | None = None) -> str:
+    sub = f'<div class="sw-sub">{_esc(subtitle)}</div>' if subtitle else ""
+    row = f'<div class="sw-chips">{"".join(chip_html(t, lv) for t, lv in chips)}</div>' if chips else ""
+    return f'<div class="sw-header"><div class="sw-title">{_esc(title)}</div>{sub}{row}</div>'
+
+
+def section_html(title: str, sub: str | None = None) -> str:
+    s = f'<div class="sw-section-sub">{_esc(sub)}</div>' if sub else ""
+    return f'<div class="sw-section"><div class="sw-section-title">{_esc(title)}</div>{s}</div>'
+
+
+def bin_risk(mean: float, q90: float, capacity: float) -> str:
+    """The same rule as skywatch.genie.capacity_risk: OVER when the predicted mean is above capacity, AT_RISK when only the upper end is."""
+    if mean > capacity:
+        return "OVER"
+    return "AT_RISK" if q90 > capacity else "OK"
+
+
+_RISK_TEXT = {"OK": "🟢 OK", "OVER": "🔴 OVER", "AT_RISK": "🟠 AT RISK"}
+
+
+def forecast_table(fc: pd.DataFrame, aar_per_hour: float) -> pd.DataFrame:
+    """One row per 15-minute bin: the prediction, its q10 to q90 range, the capacity (AAR / 4) and the risk against it."""
+    if not aar_per_hour > 0:
+        raise ValueError(f"AAR must be positive, got {aar_per_hour}")
+    cap = aar_per_hour / 4.0
+    cols = ["Bin start (UTC)", "Predicted", "Range (q10–q90)", "Capacity", "Risk"]
+    if fc is None or len(fc) == 0:
+        return pd.DataFrame(columns=cols)
+    rows = [(f"{r.bin_start_ts:%H:%M}", round(float(r.predicted_mean), 1), f"{r.predicted_q10:.0f}–{r.predicted_q90:.0f}", round(cap, 1),
+             _RISK_TEXT[bin_risk(float(r.predicted_mean), float(r.predicted_q90), cap)]) for r in fc.itertuples()]
+    return pd.DataFrame(rows, columns=cols)
+
+
+def watch_items(preds: pd.DataFrame, fc: pd.DataFrame, flags: pd.DataFrame, aar_per_hour: float, state: str) -> list[dict]:
+    """The few lines a manager should read first: data state, the next landing, capacity over the forecast, and Model 3 flags."""
+    out: list[dict] = []
+    if state == "none":
+        out.append({"level": "bad", "text": "No data has been scored yet: nothing below describes the airport."})
+    elif state == "stale":
+        out.append({"level": "warn", "text": "This is a stored picture, not live traffic. Read every number as of its timestamp."})
+    if preds is not None and len(preds):
+        r = preds.sort_values("predicted_eta_min").iloc[0]
+        who = r["callsign"] if isinstance(r["callsign"], str) and r["callsign"].strip() else r["icao"]
+        out.append({"level": "info", "text": f"Next landing: {who} in {range_text.eta_text(r['predicted_eta_min'], r['eta_lo_min'], r['eta_hi_min'])}."})
+    if fc is not None and len(fc):
+        cap = aar_per_hour / 4.0
+        risk = [bin_risk(float(m), float(q), cap) for m, q in zip(fc["predicted_mean"], fc["predicted_q90"])]
+        n, total = len(risk), len(risk)
+        over, at = risk.count("OVER"), risk.count("AT_RISK")
+        if over:
+            first = fc["bin_start_ts"].iloc[risk.index("OVER")]
+            out.append({"level": "bad", "text": f"Forecast is over capacity in {over} of {n} bins, first at {first:%H:%M} UTC."})
+        elif at:
+            out.append({"level": "warn", "text": f"Only the upper end of the forecast is over capacity ({at} of {total} bins); the prediction itself stays below."})
+        else:
+            out.append({"level": "ok", "text": f"Forecast stays below capacity (peak {float(fc['predicted_mean'].max()):.1f} of {cap:.1f} per 15 min)."})
+    if flags is not None and len(flags):
+        out.append({"level": "bad", "text": f"{len(flags)} aircraft flagged by the rules (emergency, go-around or holding)."})
+    else:
+        out.append({"level": "ok", "text": "No emergency, go-around or holding flags."})
+    return out
+
+
+def watch_html(items: list[dict]) -> str:
+    """The 'what to watch' list: one row per item, a coloured dot for its level, the text escaped."""
+    rows = "".join(f'<div class="sw-watch-row sw-watch-{i["level"]}"><span class="sw-dot"></span><span>{_esc(i["text"])}</span></div>'
+                   for i in items if i["level"] in LEVELS)
+    return f'<div class="sw-watch">{rows}</div>'

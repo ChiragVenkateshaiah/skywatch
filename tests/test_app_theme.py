@@ -61,11 +61,12 @@ def test_the_stylesheet_is_applied_once_for_every_page_from_the_entry_point():
     app = (ROOT / "app" / "app.py").read_text()
     assert "import style" in app and "style.apply()" in app
     assert app.index("style.apply()") < app.index(".run()")
-    assert "style.apply()" not in (ROOT / "app" / "dashboard.py").read_text()   # not repeated per page
+    for page in ("overview", "arrivals", "forecast"):
+        assert "style.apply()" not in (ROOT / "app" / f"{page}.py").read_text()   # not repeated per page
 
 
 def test_chart_colours_come_from_the_theme_not_hard_coded_in_the_dashboard():
-    dash = (ROOT / "app" / "dashboard.py").read_text()
+    dash = (ROOT / "app" / "overview.py").read_text() + (ROOT / "app" / "forecast.py").read_text()
     assert "style.ACCENT" in dash and "#4c78a8" not in dash
     assert re.search(r'^ACCENT = "#[0-9A-Fa-f]{6}"', STYLE, re.M)
     assert re.search(r'ACCENT = "(#[0-9A-Fa-f]{6})"', STYLE).group(1).lower() == CFG["theme"]["primaryColor"].lower()
@@ -85,10 +86,10 @@ def test_a_kpi_card_without_a_sub_line_or_hint_still_renders():
     assert "64" in h and "sw-kpi-sub" not in h and "title=" not in h
 
 
-def test_the_dashboard_uses_cards_for_the_four_kpis_not_st_metric():
-    dash = (ROOT / "app" / "dashboard.py").read_text()
-    assert dash.count("app_view.kpi_html(") == 4 and "st.metric(" not in dash
-    assert 'unsafe_allow_html=True' in dash
+def test_the_pages_use_kpi_cards_with_escaped_html_not_st_metric():
+    for page in ("overview", "arrivals", "forecast"):
+        src = (ROOT / "app" / f"{page}.py").read_text()
+        assert "app_view.kpi_html(" in src and "st.metric(" not in src and "unsafe_allow_html=True" in src, page
 
 
 def test_kpi_cards_have_equal_minimum_height_and_breathing_room_below():
@@ -99,3 +100,23 @@ def test_kpi_cards_have_equal_minimum_height_and_breathing_room_below():
 def test_no_background_is_painted_on_streamlits_generic_block_wrapper():
     rule = re.search(r'\[data-testid="stVerticalBlockBorderWrapper"\] \{\{(.*?)\}\}', STYLE, re.S).group(1)
     assert "background" not in rule        # that wrapper surrounds every section, so a background there paints white boxes behind the page
+
+
+def test_chip_text_is_readable_on_each_chip_background():
+    pairs = {"ok": ("OK_TEXT", "#E6F4EA"), "warn": ("WARN_TEXT", "#FFF4DB"), "bad": ("BAD_TEXT", "#FDE8E8"), "neutral": ("MUTED", "#EEF2F7")}
+    for level, (name, bg) in pairs.items():
+        fg = re.search(rf'^{name} = "(#[0-9A-Fa-f]{{6}})"', STYLE, re.M).group(1)
+        assert f"background: {bg}" in STYLE and contrast(fg, bg) >= 4.5, (level, contrast(fg, bg))
+    assert contrast("#0E4399", "#E3EEFF") >= 4.5 and "color: #0E4399" in STYLE
+
+
+def test_every_level_a_chip_or_watch_row_can_have_is_styled():
+    for level in ("ok", "warn", "bad", "info", "neutral"):
+        assert f".sw-chip-{level}" in STYLE
+    for level in ("ok", "warn", "bad", "info"):
+        assert f".sw-watch-{level} .sw-dot" in STYLE
+
+
+def test_the_white_card_background_is_opt_in_through_a_marker_and_the_briefing_uses_it():
+    assert ':has(.sw-card-marker)' in STYLE and ".sw-card-marker {{ display: none; }}" in STYLE
+    assert 'class="sw-card-marker"' in (ROOT / "app" / "overview.py").read_text()

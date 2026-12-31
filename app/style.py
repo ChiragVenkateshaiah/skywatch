@@ -24,6 +24,27 @@ CSS = f"""
 h1, h2, h3 {{ letter-spacing: -0.01em; }}
 [data-testid="stSidebar"] {{ border-right: 1px solid {BORDER}; }}
 
+/* page header, chips, sections, what-to-watch */
+.sw-header {{ padding: 2px 0 6px; }}
+.sw-title {{ font-size: 1.75rem; font-weight: 650; color: #14213D; letter-spacing: -0.01em; line-height: 1.2; }}
+.sw-sub {{ color: {MUTED}; margin-top: 2px; }}
+.sw-chips {{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }}
+.sw-chip {{ display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; border: 1px solid transparent; }}
+.sw-chip-ok {{ background: #E6F4EA; color: {OK_TEXT}; border-color: #BFE3CB; }}
+.sw-chip-warn {{ background: #FFF4DB; color: {WARN_TEXT}; border-color: #F3D99B; }}
+.sw-chip-bad {{ background: #FDE8E8; color: {BAD_TEXT}; border-color: #F3BFBF; }}
+.sw-chip-info {{ background: #E3EEFF; color: #0E4399; border-color: #BFD5F7; }}
+.sw-chip-neutral {{ background: #EEF2F7; color: {MUTED}; border-color: {BORDER}; }}
+.sw-section {{ margin: 20px 0 8px; }}
+.sw-section-title {{ font-size: 1.05rem; font-weight: 650; color: #14213D; }}
+.sw-section-sub {{ color: {MUTED}; font-size: 0.85rem; }}
+.sw-watch {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px; padding: 8px 16px; }}
+.sw-watch-row {{ display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #EEF2F7; line-height: 1.4; }}
+.sw-watch-row:last-child {{ border-bottom: none; }}
+.sw-dot {{ flex: 0 0 10px; height: 10px; border-radius: 50%; margin-top: 6px; background: {MUTED}; }}
+.sw-watch-ok .sw-dot {{ background: #2E9A55; }} .sw-watch-warn .sw-dot {{ background: #D99A1B; }}
+.sw-watch-bad .sw-dot {{ background: #D03A3A; }} .sw-watch-info .sw-dot {{ background: {ACCENT}; }}
+
 /* KPI cards */
 .sw-kpi {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 14px; padding: 14px 18px 12px;
           box-shadow: 0 1px 2px rgba(20, 33, 61, 0.06); min-height: 118px; margin-bottom: 16px; }}
@@ -36,6 +57,9 @@ h1, h2, h3 {{ letter-spacing: -0.01em; }}
 [data-testid="stExpander"] {{ background: {CARD}; border: 1px solid {BORDER}; border-radius: 12px; }}
 /* every vertical block uses this wrapper (bordered or not): style only its corner and border colour, never a background */
 [data-testid="stVerticalBlockBorderWrapper"] {{ border-radius: 14px; border-color: {BORDER}; }}
+/* a card that asks for a white background marks itself with .sw-card-marker, so unbordered blocks are never painted */
+[data-testid="stVerticalBlockBorderWrapper"]:has(.sw-card-marker) {{ background: {CARD}; }}
+.sw-card-marker {{ display: none; }}
 
 /* starter questions and buttons */
 .stButton > button, [data-testid="stFormSubmitButton"] > button {{ border-radius: 10px; border: 1px solid #C5D3E6; background: {CARD};
