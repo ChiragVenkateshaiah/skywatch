@@ -121,3 +121,18 @@ No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew o
   **D5 accepted:** a `watch` state never sends a message.
 - All of D1 to D5 are now decided. Still unverified on the workspace: the `:aar` parameter style in the alert SQL, and the reminder via the alert's own
   re-notify setting. Nothing in this plan has been deployed or sent.
+
+## 10. Progress
+
+### 2026-12-31: Gate B pieces built offline, NOT RUN (needs the user's go-ahead; the user must confirm the emails)
+- **Built:** `src/lib/gate_b.py` (pure) and `scripts/m3_gate_b.py` (driver, untested against the workspace), 16 tests in `tests/test_m3_gate_b.py`, 16 deliberate breakages: 15 caught at once, 1 survived (the view's
+  `scored_at` as a date instead of a timestamp) and now has a test. Suite 441, `ruff` clean.
+- **What it would create (all named `m3_gate_b_*`, labelled REPLAY, removed by `cleanup`):** a 12-row bins table, a view that always says "scored a minute ago" (so the 30-minute stale rule cannot fire during the test),
+  and one SQL alert on that view. **The real `demand_forecast` is never named.** The alert query is the reviewed `sql/m3/alert.sql` with exactly two substitutions (the test view, and the replay AAR 60 for `:aar`),
+  wrapped to return a numeric `warn_flag`. Replay AAR 60 means capacity 15 per 15-minute bin: a lowered, labelled value, not a claim about KATL.
+- **The run (frozen bar from section 5, made concrete):** evaluate every 5 minutes; hold the overload state for 35 minutes; **expected emails: exactly 2** (one when the warning starts, one reminder at 30 minutes; none at
+  5, 10, 15, 20, 25 minutes); then switch to the quiet state and watch two more evaluations: **expected emails: 0**, and the alert reading OK. Then `cleanup`. About 55 minutes of warehouse time and **2 emails to the workspace user's
+  own address** (looked up at run time, never stored in the repo). The user confirms how many emails arrived and when; the alert's state history is read through the API but does not prove delivery.
+- **Unverified until the first call:** the Alerts v2 field names in the request body, the `retrigger_seconds` behaviour as a 30-minute reminder, and whether a SQL alert notifies on a fresh TRIGGERED state at its first
+  evaluation. A wrong field name fails harmlessly at creation. Cost class: counts as **one ledger run** for the whole test, with about 12 alert evaluations noted next to it.
+- **Pass bar (frozen, section 5, Gate B):** an email arrives; exactly the emails above; the quiet replay sends nothing. A miss is recorded as a miss.
