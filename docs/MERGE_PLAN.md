@@ -49,3 +49,18 @@ At the end: `ruff` clean, `databricks bundle validate -t dev` OK, `PROMPT_VERSIO
 - Merging 3 and 4 changes `train_eta` and the experiment runner, but both are off by default: `day_filter` defaults to `all`, and the smoothing spec runs only when asked.
 - Merging does not deploy anything. A deploy from `main` after step 4 would put the filter code and the new job definitions in the workspace; the workspace already has the one-off jobs from earlier deploys.
 - No PRs are opened until you say so. Open them in the order above, one at a time, waiting for CI on each.
+
+
+## Update 2026-12-31: six branches added, full trial merge clean (still no PRs; the user has not asked for any)
+Branches added since the plan was written, in the order I would merge them (each against `main`, after its parent):
+| # | Branch | What | After |
+|---|---|---|---|
+| 11 | `feat/range-width` | cross-fit range width (job, notebook, `lib/range_ship` helpers), promotion guard `require_range_for_apply` | 1 |
+| 12 | `feat/m3-gate-b` | Gate B pieces and driver, the three fixes found on the first live calls, the Gate B result (MISS on the reminder) and the "drop the reminder" decision | 2 |
+| 13 | `feat/fresh-aircraft` | `score_eta` freshness window 20 to 1 minute (notebook and both dev jobs), `docs/STALE_AIRCRAFT_PLAN.md` | 1 |
+| 14 | `feat/app-ux` | the UX pass (stored-picture banner, tile captions, arrivals table, health panel, ask box) | 1 |
+| 15 | `feat/app-theme` | the light theme and KPI cards | 14 |
+| 16 | `feat/app-redesign` | Overview, Arrivals, Forecast and capacity, Model performance, Chat upgrades, the model-card job, the deploy plan | 15 |
+Also: `feat/m1-smoothing-impl` now carries the smoothing result (not confirmed). `deploy/app-redesign` and `deploy/smoothing` are throwaway deploy branches, **not for merging**.
+**Trial:** throwaway branch from `feat/m1-range-ship`, merging `feat/m3-warning`, `feat/gold-usable-days`, `feat/m1-smoothing-impl`, `feat/m2-genie-desk`, `feat/m2-benchmarks-v2`, `feat/range-width`, `feat/m3-gate-b`, `feat/fresh-aircraft`, `feat/app-redesign` (contains app-ux and app-theme), `docs/predict-and-warn-article`, `feat/m1-checks`, `docs/next-phases-plan`: **all 12 merges clean, no conflicts; 677 tests pass, `ruff` clean**, `bundle validate` OK.
+**Deploy rule still applies:** deploy from a merge that contains every deployed resource. The workspace currently has the jobs from `feat/gold-usable-days`, `feat/range-width` and the model-card job, and `skywatch_experiment` baked with the smoothing spec.
