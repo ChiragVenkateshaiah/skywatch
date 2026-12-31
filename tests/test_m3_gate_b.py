@@ -88,15 +88,16 @@ def test_the_alert_query_ends_in_a_numeric_flag():
 
 
 # ------------------------------------------------------------------------------- expected notifications (frozen)
-def test_expected_emails_one_at_the_start_and_a_reminder_only_after_30_minutes():
-    assert gb.expected_notifications("overload", 35) == [0, 30]
-    assert gb.expected_notifications("overload", 29) == [0]
-    assert gb.expected_notifications("overload", 60) == [0, 30, 60]
+def test_expected_emails_one_at_the_start_and_no_reminder():
+    """Design change after the Gate B miss (2026-12-31): one email per warning. The original bar (2 emails) was missed and stays on record."""
+    assert gb.expected_notifications("overload", 35) == [0]
+    assert gb.expected_notifications("overload", 60) == [0]
     assert gb.expected_notifications("quiet", 60) == []
 
 
-def test_expected_emails_use_the_frozen_rule_values():
-    assert gb.COOLDOWN_SECONDS == wr.COOLDOWN_MIN * 60 and gb.EVAL_EVERY_MIN == 5
+def test_the_evaluation_interval_is_unchanged_and_the_resend_bound_is_a_day_not_the_old_cooldown():
+    assert gb.EVAL_EVERY_MIN == 5 and gb.RETRIGGER_SECONDS == 24 * 3600
+    assert not hasattr(gb, "COOLDOWN_SECONDS")
 
 
 # ----------------------------------------------------------------------------------------------- request body
@@ -107,7 +108,7 @@ def test_the_alert_request_has_the_frozen_settings_and_the_given_email():
     ev = body["evaluation"]
     assert ev["source"]["name"] == "warn_flag" and ev["comparison_operator"] == "GREATER_THAN" and ev["threshold"]["value"] == {"double_value": 0}
     n = ev["notification"]
-    assert n["retrigger_seconds"] == wr.COOLDOWN_MIN * 60 and n["notify_on_ok"] is False
+    assert n["retrigger_seconds"] == gb.RETRIGGER_SECONDS != 1800 and n["notify_on_ok"] is False   # 1800 was the old 30-minute reminder that never arrived
     assert n["subscriptions"] == [{"user_email": "me@example.org"}]
     sch = body["schedule"]
     assert sch["quartz_cron_schedule"] == "0 0/5 * * * ?" and sch["pause_status"] == "UNPAUSED"

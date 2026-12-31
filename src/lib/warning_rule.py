@@ -5,7 +5,7 @@ capacity the user gives (AAR per hour / 4 per 15-minute bin). SkyWatch has no ga
 says how many people are needed. Three layers, each tested alone:
 
   evaluate()      one forecast run -> a state (warn / watch / ok / stale / no_forecast)
-  should_notify() state history -> send a message now or not (no spam while a warning stays on)
+  should_notify() state history -> send a message now or not (one message when a warning starts; none while it stays on)
   judge()/replay() notifications vs what really arrived -> true and false alarms, caught and missed overloads
 """
 from __future__ import annotations
@@ -17,7 +17,6 @@ BIN_MIN = 15
 HORIZON_BINS = 4        # look at the first hour of the forecast (decision D2)
 MIN_BINS = 2            # warn only when at least 2 of those 4 bins are over capacity (decision D2)
 MAX_AGE_MIN = 30        # a forecast older than this is "stale": it never says ok and never warns (decision D2)
-COOLDOWN_MIN = 30       # while a warning stays on, remind at most this often (decision D2)
 
 WARN, WATCH, OK, STALE, NO_FORECAST = "warn", "watch", "ok", "stale", "no_forecast"
 
@@ -61,15 +60,11 @@ def evaluate(run: dict | None, now: dt.datetime, aar_per_hour: float, *, horizon
     return {**out, "state": state, "reason": f"{len(over)} of {len(window)} bins over {cap:g}, {len(risk)} at risk"}
 
 
-def should_notify(prev_state: str | None, state: str, minutes_since_last_notify: float | None,
-                  cooldown_min: float = COOLDOWN_MIN) -> bool:
-    """Send when a warning starts, and remind once per `cooldown_min` while it stays on. Nothing else sends.
-    `minutes_since_last_notify` is None when nothing was sent yet."""
-    if state != WARN:
-        return False
-    if prev_state != WARN:
-        return True
-    return minutes_since_last_notify is None or minutes_since_last_notify >= cooldown_min
+def should_notify(prev_state: str | None, state: str) -> bool:
+    """Send exactly once when a warning starts (the previous state was not a warning). Nothing else sends: no reminder while it stays on
+    (decision 2026-12-31: the 30-minute reminder was dropped after the Gate B reminder email never arrived), and a watch, ok, stale or
+    missing forecast never sends. A warning that ends and starts again is a new warning and sends again."""
+    return state == WARN and prev_state != WARN
 
 
 @dataclass(frozen=True)
@@ -110,20 +105,16 @@ def judge(notes: list[Notification], actual_by_bin: dict, aar_per_hour: float, d
 
 
 def replay(runs: list[dict], actual_by_bin: dict, aar_per_hour: float, *, days: float | None = None,
-           horizon_bins: int = HORIZON_BINS, min_bins: int = MIN_BINS, max_age_min: float = MAX_AGE_MIN,
-           cooldown_min: float = COOLDOWN_MIN) -> dict:
+           horizon_bins: int = HORIZON_BINS, min_bins: int = MIN_BINS, max_age_min: float = MAX_AGE_MIN) -> dict:
     """Run the whole rule over recorded forecast runs, evaluating each at its own scoring time, then judge it.
     Returns {"notifications": [...], "states": [(scored_at, state), ...], "judged": judge(...)}."""
     prev = None
-    last_sent = None
     notes, states = [], []
     for run in sorted(runs, key=lambda r: r["scored_at"]):
         now = run["scored_at"]
         ev = evaluate(run, now, aar_per_hour, horizon_bins=horizon_bins, min_bins=min_bins, max_age_min=max_age_min)
-        since = None if last_sent is None else (now - last_sent).total_seconds() / 60
-        if should_notify(prev, ev["state"], since, cooldown_min):
+        if should_notify(prev, ev["state"]):
             notes.append(Notification(now, tuple(ev["window_bins"]), ev["first_over_bin"]))
-            last_sent = now
         states.append((now, ev["state"]))
         prev = ev["state"]
     return {"notifications": notes, "states": states, "judged": judge(notes, actual_by_bin, aar_per_hour, days)}

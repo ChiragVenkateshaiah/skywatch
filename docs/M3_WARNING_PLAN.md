@@ -39,10 +39,10 @@ Capacity per bin = AAR / 4. Look at the **first 4 bins** (one hour) of the **lat
 | `stale` | the latest run is **older than 30 minutes** | no, and **never shown as ok** |
 | `no_forecast` | no run or no bins | no |
 
-**Sending:** a message goes out when a warning **starts** (the previous state was not `warn`), and as a reminder **every 30
-minutes** while it stays on. Nothing else sends. A warning after a `stale` gap sends again.
+**Sending (version 2, 2026-12-31):** a message goes out **once**, when a warning **starts** (the previous state was not `warn`). **No reminder** while it stays on. Nothing else sends. A warning after a `stale` or `watch` gap is a new warning and sends again.
+~~Version 1 (superseded): a reminder every 30 minutes while it stays on.~~ Dropped by the user on 2026-12-31 after the Gate B reminder email never arrived (section 10).
 
-Decision D2 values, fixed now: window 4 bins, min 2 bins, max age 30 min, cooldown 30 min. They are arguments in code, so a later
+Decision D2 values, fixed now: window 4 bins, min 2 bins, max age 30 min (the 30-minute cooldown was removed in version 2). They are arguments in code, so a later
 change is a new, logged version of this plan, not an edit after the first run.
 
 ## 4. How false alarms are judged — `judge()` and `replay()`
@@ -161,3 +161,8 @@ No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew o
 - **How this is recorded:** the original Gate B bar (exactly 2 emails) was **missed**, and that stays on the record. Dropping the reminder is a **design change made after a miss**, not a pass of the original bar. What was proven: the first-warning email and the quiet replay (no email, alert OK). What was not proven and is now out of scope: reminders (the `retrigger_seconds` behaviour is unexplained).
 - **Open for the user:** does the reduced bar (one start email, nothing on a quiet replay) count as Gate B for rule D4 ("no schedule until Gate B passes")? Until the user says so, **no schedule is turned on.**
 - **Needed if the reminder is dropped:** `COOLDOWN_SECONDS` and the cooldown rule in `lib/warning_rule.py` become unused (the alert should not re-notify); a follow-up offline change with tests, not done yet.
+
+### 2026-12-31: cleanup done offline (rule version 2: one message per warning), nothing run or deployed
+- **Code:** `lib/warning_rule.py`: `COOLDOWN_MIN` and the `cooldown_min` arguments are gone; `should_notify(prev_state, state)` is now `state == warn and prev != warn`; `replay()` no longer tracks the last send. `lib/gate_b.py`: `COOLDOWN_SECONDS` replaced by `RETRIGGER_SECONDS = 24 h` (the alert's own re-notify setting; its meaning is **unverified**, and a day is a bound that can only send less often than the old 30 minutes did); `expected_notifications("overload", 35)` is now `[0]`. `sql/m3/alert.sql`: comment updated.
+- **Tests (445 pass, `ruff` clean):** the cooldown tests became "one message per warning, none while it stays on, a returning warning sends again, the cooldown name no longer exists". 9 deliberate breakages (notify every warn evaluation, watch notifies, notify only after ok, wrong prior states, retrigger back to 1800 or 60 s, forgetting the previous state, notify on ok, treating quiet as warn): **all 9 caught**.
+- **Not changed and still true:** the first-warning path is proven on the workspace (email 1 at 10:20 UTC), the quiet replay sent nothing. **Not proven:** that the alert, left running, stays quiet after its first email; with `retrigger_seconds` at a day that is expected but unverified until a longer run. **No schedule is turned on**; whether the reduced bar counts as Gate B for rule D4 is still the user's call.

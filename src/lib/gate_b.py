@@ -14,7 +14,9 @@ LABEL = "REPLAY"
 DISPLAY_NAME = "SkyWatch M3 GATE B REPLAY (test, delete after)"
 FRESH_MINUTES = 1                     # the view says "scored one minute ago", always, so the 30-minute stale rule cannot fire during the test
 EVAL_EVERY_MIN = 5
-COOLDOWN_SECONDS = wr.COOLDOWN_MIN * 60
+# The alert's own re-notify setting. Its meaning is unverified: with 1800 s (the old 30-minute reminder) no reminder arrived in Gate B (2026-12-31).
+# One day is a conservative bound: whatever it does, it can only send LESS often than the old value, never spam. The design sends one email per warning.
+RETRIGGER_SECONDS = 24 * 3600
 BINS_TABLE, VIEW = "m3_gate_b_bins", "m3_gate_b_forecast"
 
 _OVERLOAD = [18, 17, 12, 9, 8, 8, 7, 7, 6, 6, 5, 5]      # the first two bins are over capacity 15, so a warning
@@ -59,15 +61,13 @@ def cleanup_sql(schema: str) -> list[str]:
 
 def expected_notifications(state: str, minutes: int) -> list[int]:
     """Minutes (from the first evaluation) at which an email is expected if `state` holds for `minutes` minutes, evaluated every EVAL_EVERY_MIN:
-    the frozen rule (`should_notify`): one when a warning starts, a reminder only after the cooldown. A quiet state sends nothing."""
+    the rule (`should_notify`): one when a warning starts, nothing while it stays on. A quiet state sends nothing."""
     replay_bins(state)
-    out, prev, last = [], None, None
+    out, prev = [], None
     for t in range(0, minutes + 1, EVAL_EVERY_MIN):
         cur = wr.WARN if state == "overload" else wr.OK
-        since = None if last is None else t - last
-        if wr.should_notify(prev, cur, since, wr.COOLDOWN_MIN):
+        if wr.should_notify(prev, cur):
             out.append(t)
-            last = t
         prev = cur
     return out
 
@@ -85,7 +85,7 @@ def alert_request(warehouse_id: str, email: str, query_text: str) -> dict:
             "comparison_operator": "GREATER_THAN",
             "threshold": {"value": {"double_value": 0}},
             "empty_result_state": "OK",   # the API refuses UNKNOWN here (first create call, 2026-12-31); an empty result means no warning
-            "notification": {"notify_on_ok": False, "retrigger_seconds": COOLDOWN_SECONDS, "subscriptions": [{"user_email": email}]},
+            "notification": {"notify_on_ok": False, "retrigger_seconds": RETRIGGER_SECONDS, "subscriptions": [{"user_email": email}]},
         },
         "schedule": {"quartz_cron_schedule": f"0 0/{EVAL_EVERY_MIN} * * * ?", "timezone_id": "UTC", "pause_status": "UNPAUSED"},
     }

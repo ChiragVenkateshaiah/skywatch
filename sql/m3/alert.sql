@@ -6,8 +6,8 @@
 -- Thresholds mirror lib/warning_rule.py (pinned by tests/test_m3_alert_sql.py):
 --   window 4 bins (horizon_step < 4), capacity per bin = AAR / 4, strictly greater, >= 2 bins, run age <= 30 min.
 -- :aar is the AAR in landings per hour. It is NOT known (plan D1); the caller must supply it, there is no default.
--- This is the "warn" test only. watch / ok / stale / no_forecast and the 30-minute reminder cooldown are not
--- expressed here; the alert's own re-notify setting would have to do the reminder (open question).
+-- This is the "warn" test only. watch / ok / stale / no_forecast are not expressed here. There is no reminder: one message
+-- when a warning starts (decision 2026-12-31); the alert's own re-notify setting is set to a day as a bound, its meaning unverified.
 -- ============================================================================================================
 WITH latest AS (
   SELECT max(scored_at) AS scored_at

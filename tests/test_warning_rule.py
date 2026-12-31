@@ -63,21 +63,25 @@ def test_no_run_or_no_bins_is_no_forecast_and_a_future_run_is_an_error():
 
 
 # --------------------------------------------------------------------------------------------- should_notify
-def test_notify_on_start_then_only_after_the_cooldown():
-    assert wr.should_notify(wr.OK, wr.WARN, None)
-    assert wr.should_notify(None, wr.WARN, None)
-    assert not wr.should_notify(wr.WARN, wr.WARN, 10)
-    assert wr.should_notify(wr.WARN, wr.WARN, 30)                       # exactly at the cooldown
-    assert wr.should_notify(wr.WARN, wr.WARN, None)
+def test_notify_once_when_a_warning_starts_and_never_again_while_it_stays_on():
+    """Decision 2026-12-31 (user): the 30-minute reminder is dropped (Gate B: the reminder email never arrived). One message per warning."""
+    assert wr.should_notify(wr.OK, wr.WARN)
+    assert wr.should_notify(None, wr.WARN)
+    assert not wr.should_notify(wr.WARN, wr.WARN)                        # still on: no reminder, however long
+    assert not hasattr(wr, "COOLDOWN_MIN")                               # the cooldown value is gone, not just unused
+
+
+def test_a_warning_that_ends_and_starts_again_notifies_again():
+    assert wr.should_notify(wr.WATCH, wr.WARN) and wr.should_notify(wr.OK, wr.WARN)
 
 
 def test_only_a_warning_ever_notifies():
     for s in (wr.WATCH, wr.OK, wr.STALE, wr.NO_FORECAST):
-        assert not wr.should_notify(wr.WARN, s, 999) and not wr.should_notify(wr.OK, s, None)
+        assert not wr.should_notify(wr.WARN, s) and not wr.should_notify(wr.OK, s)
 
 
 def test_a_warning_after_a_stale_gap_notifies_again():
-    assert wr.should_notify(wr.STALE, wr.WARN, 5)
+    assert wr.should_notify(wr.STALE, wr.WARN)
 
 
 # ------------------------------------------------------------------------------------------------- judge
@@ -135,14 +139,13 @@ def overload_actuals():
     return {at(m): (18 if 75 <= m <= 90 else 5) for m in range(0, 240, 15)}
 
 
-def test_replay_of_an_injected_overload_warns_at_the_first_run_and_reminds_after_the_cooldown():
+def test_replay_of_an_injected_overload_warns_once_at_the_first_run():
     out = wr.replay(overload_runs(), overload_actuals(), AAR, days=1)
     j = out["judged"]
-    # minute 45: first run with 2 bins over; minute 60 is inside the cooldown; minute 75 still warns and is 30 min on;
-    # minute 90 has only 1 bin over (a watch), so the warning ends there.
-    assert [n.at for n in out["notifications"]] == [at(45), at(75)]
+    # minute 45: first run with 2 bins over; minutes 60 and 75 still warn (no reminder); minute 90 has only 1 bin over (a watch): the warning ends.
+    assert [n.at for n in out["notifications"]] == [at(45)]
     assert [s for t, s in out["states"] if t == at(90)] == [wr.WATCH]
-    assert j["true"] == 2 and j["false"] == 0 and j["n_overloads"] == 2 and j["caught"] == 2 and j["recall"] == 1.0
+    assert j["true"] == 1 and j["false"] == 0 and j["n_overloads"] == 2 and j["caught"] == 2 and j["recall"] == 1.0   # one message covers both overloaded bins
 
 
 def test_replay_on_a_quiet_day_sends_nothing():
@@ -151,10 +154,16 @@ def test_replay_on_a_quiet_day_sends_nothing():
     assert out["notifications"] == [] and out["judged"]["false"] == 0 and out["judged"]["recall"] is None
 
 
-def test_replay_a_long_warning_reminds_after_the_cooldown_only():
+def test_replay_a_long_warning_sends_one_message_only():
     runs = [run(m, [20] * 8) for m in range(0, 100, 15)]               # warn at 0, 15, ..., 90
     out = wr.replay(runs, {}, AAR)
-    assert [n.at for n in out["notifications"]] == [at(0), at(30), at(60), at(90)]
+    assert [n.at for n in out["notifications"]] == [at(0)]
+
+
+def test_replay_a_warning_that_ends_and_returns_sends_a_second_message():
+    runs = [run(0, [20] * 8), run(15, [20] * 8), run(30, [5] * 8), run(45, [20] * 8)]
+    out = wr.replay(runs, {}, AAR)
+    assert [n.at for n in out["notifications"]] == [at(0), at(45)]
 
 
 def test_replay_states_show_stale_and_orders_runs_by_time():
