@@ -79,7 +79,8 @@ def main(argv: list[str]) -> int:
         found = [a for a in call("GET", "/api/2.0/alerts").get("alerts", []) if a.get("display_name") == gb.DISPLAY_NAME]
         for a in found:
             if cmd == "status":
-                print(time.strftime("%H:%M:%S"), a.get("id"), a.get("lifecycle_state"), a.get("state"), a.get("last_evaluated_at", ""))
+                ev = call("GET", f"/api/2.0/alerts/{a['id']}").get("evaluation", {})   # the state lives under `evaluation`, not on the list item
+                print(time.strftime("%H:%M:%S"), a.get("id"), a.get("lifecycle_state"), ev.get("state"), ev.get("last_evaluated_at", ""))
             else:
                 call("DELETE", f"/api/2.0/alerts/{a['id']}")
                 print("trashed alert", a["id"])
