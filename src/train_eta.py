@@ -27,6 +27,7 @@ try:
     dbutils.widgets.text("read_stream_schema", "")
     dbutils.widgets.text("model_name", "skywatch.ml.eta_touchdown")
     dbutils.widgets.text("test_date", "2026-09-01")
+    dbutils.widgets.text("day_filter", "all")   # all (default) | usable: train only on days that pass lib/dq (docs/THIN_DAY_EXCLUSION_PLAN.md)
     dbutils.widgets.text("max_evals", "24")
     dbutils.widgets.text("run_automl", "false")
     dbutils.widgets.text("ab_table_version", "")
@@ -34,6 +35,7 @@ try:
     READ_STREAM = dbutils.widgets.get("read_stream_schema").strip() or STREAM
     MODEL_NAME = dbutils.widgets.get("model_name")
     TEST_DATE = dbutils.widgets.get("test_date")
+    DAY_FILTER = dbutils.widgets.get("day_filter")
     MAX_EVALS = int(dbutils.widgets.get("max_evals"))
     RUN_AUTOML = dbutils.widgets.get("run_automl").lower() == "true"
     AB_TABLE_VERSION = dbutils.widgets.get("ab_table_version").strip()
@@ -42,6 +44,7 @@ except Exception:
         "skywatch.stream", "skywatch.ml.eta_touchdown", "2026-09-01", 24, False, "",
     )
     READ_STREAM = STREAM
+    DAY_FILTER = "all"
 print(f"train set: {READ_STREAM}.gold_arrival_tracks | test day: {TEST_DATE} | model: {MODEL_NAME}")
 
 # COMMAND ----------
@@ -74,9 +77,17 @@ confirmed_segs = (spark.table(f"{READ_STREAM}.gold_touchdowns")
                   .where(F.col("touchdown_confidence") == "confirmed")
                   .select("seg_id"))
 
+tracks = spark.table(f"{READ_STREAM}.gold_arrival_tracks").join(confirmed_segs, "seg_id")
+# Thin-day filter (docs/THIN_DAY_EXCLUSION_PLAN.md): opt-in, default "all" = today's behaviour, nothing checked. With "usable" this raises a named
+# DayFilterError (the job fails, nothing trains) if gold_day_quality is missing or stale, its thresholds differ from lib/dq.py, or the test day is thin.
+from lib import day_filter
+
+DAY_FILTER = day_filter.parse_mode(DAY_FILTER)
+tracks, USABLE_DAYS = day_filter.apply_day_filter(spark, tracks, DAY_FILTER, READ_STREAM, TEST_DATE)
+print(f"day_filter={DAY_FILTER}" + (f": training on {len(USABLE_DAYS)} usable days" if USABLE_DAYS is not None else " (all days)"))
+
 sdf = add_eta_features(
-    spark.table(f"{READ_STREAM}.gold_arrival_tracks")
-    .join(confirmed_segs, "seg_id")
+    tracks
     .where(F.col(TARGET).between(0.5, 40))
     .where(F.col("dist_to_apt_nm").isNotNull() & F.col("alt_ft").isNotNull())
     # gs_kt > 60: an aircraft 0.5-40 min from touchdown is always moving fast; a 0 / near-0
@@ -285,6 +296,7 @@ mv = mlflow.register_model(model_uri, MODEL_NAME)
 client.set_registered_model_alias(MODEL_NAME, "challenger", mv.version)
 client.set_model_version_tag(MODEL_NAME, mv.version, "test_mae_min", f"{model_mae:.3f}")
 client.set_model_version_tag(MODEL_NAME, mv.version, "test_date", TEST_DATE)
+client.set_model_version_tag(MODEL_NAME, mv.version, "day_filter", DAY_FILTER)
 client.set_model_version_tag(MODEL_NAME, mv.version, "baseline_mae_min", f"{baseline_mae:.3f}")
 
 # Promotion to @champion is a separate, gated decision — see src/promote_eta.py
