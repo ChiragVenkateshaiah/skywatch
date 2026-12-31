@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
-PAGES = {name: (APP / f"{name}.py").read_text() for name in ("overview", "arrivals", "forecast")}
+PAGES = {name: (APP / f"{name}.py").read_text() for name in ("overview", "arrivals", "forecast", "performance")}
 COMMON = (APP / "common.py").read_text()
 ENTRY = (APP / "app.py").read_text()
 OV = PAGES["overview"]
@@ -16,9 +16,9 @@ def pos(text, needle):
 
 
 # ------------------------------------------------------------------------------------------------------ navigation
-def test_the_entry_point_groups_four_pages_under_manager_and_assistant():
+def test_the_entry_point_groups_five_pages_under_manager_and_assistant():
     assert '"Manager": [' in ENTRY and '"Assistant": [' in ENTRY
-    for page in ("overview.py", "arrivals.py", "forecast.py", "chat.py"):
+    for page in ("overview.py", "arrivals.py", "forecast.py", "performance.py", "chat.py"):
         assert f'st.Page("{page}"' in ENTRY and (APP / page).exists(), page
     assert ENTRY.count("default=True") == 1 and 'st.Page("overview.py"' in ENTRY.split("default=True")[0].splitlines()[-1]
     assert not (APP / "dashboard.py").exists()                          # replaced by overview.py, no stale copy left behind
@@ -117,3 +117,45 @@ def test_the_map_call_uses_only_arguments_streamlit_1_38_accepts():
     call = COMMON[COMMON.index("st.pydeck_chart("):]
     call = call[:call.index("\n    st.caption")]
     assert "height=" not in call and "def render_map(preds: pd.DataFrame, flags: pd.DataFrame)" in COMMON
+
+
+# ------------------------------------------------------------------------------------------------------ performance
+def test_performance_page_reads_four_tables_and_says_so_when_one_is_not_readable():
+    p = PAGES["performance"]
+    for fn in ("model_card_rows()", "promotion_history()", "range_widths()", "coverage_history()"):
+        assert f"data.{fn}" in p, fn
+    assert p.count("Not readable by this App yet") == 1 and p.count("NOT_READABLE.format(") == 3   # one message for the three tables read directly; range widths use range_status
+    for t in ("model_card", "promotion_audit", "model_health"):
+        assert f"skywatch.ml.{t}" in p, t
+
+
+def test_performance_page_never_fills_a_gap_and_labels_replays():
+    p = PAGES["performance"]
+    assert '"not recorded" if c["test_mae"] is None' in p and "replay of past days" in p and "live traffic" in p
+    assert "Nothing on this page is estimated to fill a gap" in p and "st.metric(" not in p
+    assert "app_view.range_status(widths_raw, live_version)" in p and "app_view.history_table(history_raw)" in p
+
+
+def test_the_new_data_readers_degrade_to_none_and_only_read():
+    d = (APP / "data.py").read_text()
+    assert "def _read_or_none(" in d and d.count("return _read_or_none(") == 4
+    body = d[d.index("def _read_or_none"):]
+    assert "except Exception" in body and "return None" in body and "INSERT" not in body.upper() and "DELETE" not in body.upper()
+    assert "ml.model_card" in d and "ml.promotion_audit" in d and "ml.eta_interval" in d
+
+
+def test_the_publish_job_is_on_demand_print_only_by_default_and_reads_the_registry_not_the_app():
+    job = (ROOT / "resources" / "skywatch.modelcard.job.yml").read_text()
+    assert 'default: "false"' in job and "schedule" not in job.lower().replace("no schedule", "") and "publish_model_card.py" in job
+    nb = (ROOT / "src" / "publish_model_card.py").read_text()
+    assert 'WRITE = dbutils.widgets.get("write") == "true"' in nb and "if not WRITE:" in nb
+    assert nb.index("if not WRITE:") < nb.index("saveAsTable(")             # the write comes only after the print-only exit
+    assert "set_registered_model_alias" not in nb and "transition" not in nb       # it never changes an alias
+
+
+def test_the_predictions_query_returns_the_model_version_the_header_and_performance_page_need():
+    """Found on the first local render of the performance page: the header chip and 'which model is live' were silently empty."""
+    d = (APP / "data.py").read_text()
+    sql = d[d.index("def latest_predictions"):d.index("def latest_demand_forecast")] if "def latest_demand_forecast" in d else d
+    assert "scored_at, model_version," in sql
+    assert "preds['model_version']" in COMMON and 'ctx["preds"]["model_version"]' in PAGES["performance"]

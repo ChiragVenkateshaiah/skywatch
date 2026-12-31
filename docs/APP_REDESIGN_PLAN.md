@@ -7,7 +7,7 @@ chat upgrades: **conversation history, citations as chips, feedback and export**
 | Stage | What | State |
 |---|---|---|
 | **1** | Shared header with status chips, the stored-picture banner, "what to watch", and three manager pages: **Overview**, **Arrivals**, **Forecast and capacity** (a what-if AAR, per-bin risk, the quantile band against capacity) | **Built, tested, viewed locally** |
-| 2 | **Model performance** page: model card (version, test MAE against the baseline, gate verdict), gate history, range width and coverage (replay labelled). Needs a small published table (below) and `SELECT` grants | Not started |
+| 2 | **Model performance** page: model card (version, test MAE against the baseline), promotion history, range widths and coverage (replay labelled) | **Built, tested, viewed locally; the model-card job NOT run, table not created** |
 | 3 | **Chat**: conversation history, citations and tool calls as chips, feedback and export | Not started |
 
 ## Stage 1: what changed
@@ -35,3 +35,11 @@ chat upgrades: **conversation history, citations as chips, feedback and export**
 - **Grants:** `SELECT` on `skywatch.ml.model_health`, `promotion_audit`, `eta_interval`, `model_card` for the App's service principal.
 - **Chat history:** needs a conversation id and the user's identity on each `chat_audit` row (a column and a reader), or session-only history if that is too heavy.
 - **Not collected yet:** drift (the monitor is paused) and scored predictions (4 rows): those panels will say so, never show a made-up value.
+
+## Stage 2 result (2026-12-31)
+- **Page** `app/performance.py`: model-card cards (champion and challenger, test error, baseline, percent lower), promotion history (newest first, verdict and short reason), range widths with check coverage, a "does the live model have a width" status, recent coverage checks (replay labelled), and a "what is not shown" note. Any unreadable table says so.
+- **Publishing:** `src/lib/model_card.py` (pure), notebook `src/publish_model_card.py` and job `skywatch-publish-model-card` (on demand, print-only by default; `write=true` replaces `skywatch.ml.model_card`). **Not run**: it would be a workspace job run, so it needs a go-ahead and a ledger entry (run #5 would be the next).
+- **Seen locally on live data:** promotion history (5 real decisions), the v9 range row (2.277, target 80 %, check 77.7 %). The model-card section shows "not readable" because the table does not exist yet. That is the honest state until the job runs.
+- **Bug found by looking:** the predictions query never selected `model_version`, so the header chip and the live-version check were silently empty on every page. Fixed and pinned.
+- **Tests:** 460 pass, `ruff` clean; 13 mutation checks on the new helpers, 11 caught, 1 survivor (range-table order) fixed, 1 equivalent.
+- **Unverified:** a direct deep link to `/performance` on a cold-started local server showed a "Page not found" dialog once, while clicking through the sidebar did not. It may be a cold-start quirk of Streamlit 1.38; check on the first deploy. The deployed App also needs `SELECT` on `model_card`, `promotion_audit`, `eta_interval` and `model_health`.

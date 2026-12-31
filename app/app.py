@@ -21,6 +21,7 @@ st.navigation({
         st.Page("overview.py", title="Overview", icon="🏠", default=True),
         st.Page("arrivals.py", title="Arrivals", icon="✈️"),
         st.Page("forecast.py", title="Forecast and capacity", icon="📈"),
+        st.Page("performance.py", title="Model performance", icon="🧪"),
     ],
     "Assistant": [st.Page("chat.py", title="Chat with SkyWatch", icon="💬")],
 }).run()

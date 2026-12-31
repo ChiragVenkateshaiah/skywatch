@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+from decimal import ROUND_HALF_UP, Decimal
 import math
 
 import pandas as pd
@@ -174,3 +175,74 @@ def watch_html(items: list[dict]) -> str:
     rows = "".join(f'<div class="sw-watch-row sw-watch-{i["level"]}"><span class="sw-dot"></span><span>{_esc(i["text"])}</span></div>'
                    for i in items if i["level"] in LEVELS)
     return f'<div class="sw-watch">{rows}</div>'
+
+
+# ---- stage 2: the Model performance page ------------------------------------------------------------------------------------------
+_ORDER = {"champion": 0, "challenger": 1}
+
+
+def _f(v):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+def model_cards(rows) -> list[dict]:
+    """Cards for the model card section, champion first. The improvement is against the distance / speed baseline, one decimal."""
+    out = []
+    for r in sorted(rows or [], key=lambda r: _ORDER.get(r.get("alias"), 9)):
+        mae, base = _f(r.get("test_mae_min")), _f(r.get("baseline_mae_min"))
+        imp = round(100 * (base - mae) / base, 1) if mae is not None and base else None
+        out.append({"alias": r.get("alias"), "version": int(r["model_version"]), "test_mae": mae, "baseline": base, "improvement_pct": imp,
+                    "gate_verdict": r.get("gate_verdict"), "day_filter": r.get("day_filter"), "test_date": r.get("test_date"),
+                    "published_at": r.get("published_at")})
+    return out
+
+
+HISTORY_COLUMNS = ["When (UTC)", "Challenger", "Champion before", "Verdict", "Applied", "Reason"]
+
+
+def history_table(rows, n: int = 8) -> pd.DataFrame:
+    """The promotion gate's audit rows, newest first, with readable verdicts and a short reason."""
+    rows = sorted(rows or [], key=lambda r: str(r.get("audited_at")), reverse=True)[:n]
+    out = []
+    for r in rows:
+        reason = str(r.get("reasons") or "")
+        reason = reason if len(reason) <= 160 else reason[:159] + "…"
+        applied = "yes" if str(r.get("applied")).lower() == "true" else "no"
+        verdict = {"PASS": "✅ PASS", "HOLD": "⛔ HOLD"}.get(str(r.get("gate_verdict")), str(r.get("gate_verdict")))
+        out.append((str(r["audited_at"])[:16].replace("T", " "), f"v{int(r['challenger_version'])}", f"v{int(r['champion_version_before'])}",
+                    verdict, applied, reason))
+    return pd.DataFrame(out, columns=HISTORY_COLUMNS)
+
+
+RANGE_COLUMNS = ["Model", "Half-width (min)", "Target", "Check coverage", "Check days", "Source", "Stored (UTC)"]
+
+
+def _pct(v) -> str:
+    x = _f(v)
+    return "—" if x is None else f"{100 * x:.1f} %"
+
+
+def range_table(rows) -> pd.DataFrame:
+    out = []
+    for r in sorted(rows or [], key=lambda r: int(r["model_version"]), reverse=True):
+        days = [d for d in str(r.get("check_days") or "").split(",") if d]
+        target = _f(r.get("target_coverage"))
+        out.append((f"v{int(r['model_version'])}", float(Decimal(str(r["halfwidth_min"])).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)), "—" if target is None else f"{100 * target:.0f} %",
+                    _pct(r.get("check_coverage")), str(len(days)), str(r.get("source") or "—"), str(r.get("created_at") or "—")[:10]))
+    return pd.DataFrame(out, columns=RANGE_COLUMNS)
+
+
+def range_status(rows, live_version) -> dict:
+    """Does the model the App is showing have a stored range width? Without one the App shows plain ETAs."""
+    if rows is None:
+        return {"level": "info", "text": "The stored range widths are not readable by this App yet (it needs SELECT on eta_interval)."}
+    if live_version is None:
+        return {"level": "info", "text": "No model version is known for the latest predictions."}
+    ok = any(int(r["model_version"]) == int(live_version) and _f(r.get("halfwidth_min")) not in (None, 0.0) and _f(r.get("halfwidth_min")) > 0 for r in rows)
+    if ok:
+        return {"level": "ok", "text": f"Model v{int(live_version)} has a stored range width, so its predictions show a range."}
+    return {"level": "bad", "text": f"Model v{int(live_version)} has no stored range width: the App shows plain ETAs for it until one is written."}
