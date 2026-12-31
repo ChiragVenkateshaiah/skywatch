@@ -54,4 +54,5 @@ Everything is source files plus one new job. To go back: check out the previous 
 
 ## Progress log
 - **2026-12-31, steps 0 and 1 done** (approved by the user). `deploy/app-redesign` pushed (`856cf42`, the three-branch merge plus the plan). `bundle deploy -t dev`: 208 files uploaded, 1 deleted; **1 job created (`skywatch-publish-model-card`), 0 changed, 0 deleted, 30 unchanged**; a plan afterwards shows 0 differences. No job was run (ledger still 4 of 10), the App is still **stopped** (the source is uploaded but the new pages are not live until step 4), no grants changed.
-- Next: step 2 (model-card job, ledger #5) and step 3 (grants): waiting for the user's answers to the three decisions above.
+- **2026-12-31, step 2 done** (approved by the user; logged in the ledger before it started). `skywatch_publish_model_card` `write=true`: run 80454687048714, `SUCCESS` in 0.5 min, wrote 2 rows to `skywatch.ml.model_card` (champion v9 and challenger v14; read back by SQL). **Ledger: 5 of 10.** No model, alias or prediction table changed.
+- Next: step 3 (grants for the App's service principal on `model_card`, `model_health`, `promotion_audit`, `eta_interval`), then step 4 (start the App). Waiting for the user's answer on who runs the grants and when.
