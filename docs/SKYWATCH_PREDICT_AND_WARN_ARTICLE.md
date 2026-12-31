@@ -1,8 +1,8 @@
 # My Model Said "13 Minutes". Now It Says How Sure It Is.
 
-*At a Databricks Builders event, the advice was: build something that predicts, and also tells you before something happens. This is the first half, and an honest account of how far I got.*
+*At a Databricks Builders event, the advice was: build something that predicts, and also tells you before something happens. This is an honest account of how far I got on both halves.*
 
-<!-- Draft. Not for publishing before the open points at the end are settled. -->
+<!-- Draft v2 (2026-12-31), updated to what ran since v1. Not for publishing before the open points at the end are settled. -->
 
 ---
 
@@ -10,57 +10,42 @@ At Databricks Builder Launchpad 2.0, Databricks field engineers gave one piece o
 
 That fit a project I already had. SkyWatch is an arrival manager for Atlanta (KATL), built on Databricks Free Edition. Its Model 1 predicts how many minutes a landing aircraft has left. It is a demo of a business case, not a product, and Databricks has not endorsed it in any way.
 
-A prediction without a doubt attached is hard to act on. "13 minutes" invites trust it has not earned. So this post is about what I changed since the last one: the number now carries a range.
+A prediction without a doubt attached is hard to act on. "13 minutes" invites trust it has not earned. So the number now carries a range.
 
-## What is new since the last post
+## The range
 
-In the data post I tested three ways to build a range, with the pass rule written before the run. The simplest won: one constant half-width, about **2.0 minutes**, giving about **80 % coverage** in the experiment. <!-- source: docs/M1_UNCERTAINTY_PLAN.md, "Step 3 result" (PR #74) -->
+In an earlier experiment I tested three ways to build a range, with the pass rule written before the run. The simplest won: one constant half-width. <!-- source: docs/M1_UNCERTAINTY_PLAN.md, "Step 3 result" (PR #74) --> One catch: that width came from a model trained on a 30-day pool, not from the model that is live. A half-width belongs to one model version. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, section 2, fact 1 -->
 
-One catch. That 2.0 came from a model trained on a 30-day pool, not from the model that is live. A half-width belongs to one model version. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, section 2, fact 1 -->
+So I calibrated the live champion (v9) on its own errors, on days it had never trained on: **2.2765 minutes**, stored per model version so a version never borrows another's width. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 2 done" -->
 
-So I calibrated the live champion (model v9) on its own errors, on days it had never trained on. Its stored half-width is **2.2765 minutes**. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 2 done" (2.276538) -->
+Then the test, with a target of 80 % coverage and a floor of 70 %. Replayed on the three newest days the model had not seen (72,742 predictions), the range held **77.7 %** of true landing times: 0.779, 0.705 and 0.833, day by day. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 2 result" and the replay check -->
 
-The test came next. On three newer check days, the range covered **77.7 %** of the true landing times, against a target of 80 %. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 2 result" -->
+That is below the target. I am reporting it as it is. And it is a replay of old days, labelled as one, not live traffic.
 
-That is close, but it is below the target. I am reporting it as it is.
+The range is now on the map and in the ops briefing, written as "13 min (11–15)". I checked it on the deployed App. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 4, part A"; AUTHOR TO RE-CONFIRM, see open point 3 -->
 
-## The warning sign I did not expect
+## Two things that did not go to plan
 
-The experiment had already shown a pattern. Coverage fell on the newest days: **0.77, then 0.71**. <!-- source: docs/M1_UNCERTAINTY_PLAN.md, "Step 3 result" --> A range calibrated on the past under-covers the future.
+**The chat.** I tried to give the chat assistant the range too. Before running, I wrote the bar: at least 43 of 44 questions in each of three runs. Two sets of runs missed it by one point (42 of 44 in one run). The failures were a flaky pair of documentation questions and one question that exposed a stale-data quirk in my own test, not the range. I reverted the change and parked it. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 4, part B" --> The bar was set to catch exactly this, so I kept it.
 
-That is why this belongs under "predict and warn". A range that quietly stops being right is worse than no range. The system has to notice that on its own.
+**Newer retrains.** Retraining on current data gave a better model on the same test day: error 1.061 minutes against 1.139 for the live one. I did not promote it. Its own cross-fitted range, 2.009 minutes, covered 85.3 % on a single check day, which is one day. <!-- source: docs/RANGE_WIDTH_PLAN.md; docs/RUN_LEDGER.md runs 3, 4, 8 -->
 
-## What actually ran on Databricks
+## The second half: warning before it happens
 
-Only this, so far:
+The warning compares Model 2's forecast with a capacity I supply. It fires when at least 2 of the next 4 quarter-hours are forecast above capacity. The capacity I used, 90 landings an hour, is an assumption, not a published figure. SkyWatch has no gate or crew data, so it says nothing about how many people are needed. <!-- source: docs/M3_WARNING_PLAN.md -->
 
-- The range columns were deployed to the scoring job, and I ran it once and read the result back from the tables. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 3 done" -->
-- The half-width for v9 is stored in its own table, so a model version never borrows another version's width. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 2 done" -->
+What actually ran: on replayed overload data (labelled as such, in separate test tables), a Databricks SQL alert evaluated every 5 minutes and **sent one email at its first evaluation, as designed**. A quiet replay sent none. <!-- source: docs/M3_WARNING_PLAN.md, "Gate B result" -->
 
-That is the whole list of claims.
+What did not: I had also planned a reminder at 30 minutes. It never arrived. I do not know why, so I dropped the reminder and recorded the test as a miss against the bar I had set.
 
-## What is still missing
-
-I would rather say this plainly than let the title do the work.
-
-- **The range is not in the App yet.** The map tooltip ("13 min (11–16)") and the briefing wording are built and tested, but not deployed. I have not seen them on the workspace. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 4, part A" -->
-- **The chat tools do not return the range yet.** They need a new 46-question test run first. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 4, part B" -->
-- **No live check has run.** The coverage check in the monitor and the replay check are built, not run. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 5" and "Step 5b" -->
-- **So nothing warns me yet.** The second half of the advice, the notification, does not exist as a working thing. I will not call it done.
-- **Small samples.** Check days share flights, so rows are not independent. Treat 77.7 % as one reading, not a benchmark. <!-- source: docs/M1_RANGE_SHIP_PLAN.md, "Step 2 result" -->
-
-[SCREENSHOT: map tooltip with range — only after the App is restarted and the range is visible. If it is not, delete this line.]
+So there is a working notification path and a rule, but **no schedule is switched on and no real traffic has been warned about**.
 
 ## What I would tell someone doing this
 
-1. **A range needs its own model version.** A width from one model does not transfer to another.
-2. **Check the range on days the model has not seen.** Otherwise the coverage number flatters you.
-3. **Expect it to go stale.** Plan the check before you plan the display.
+1. **A range belongs to one model version.** A width from one model does not transfer to another.
+2. **Check it on days the model has not seen.** Otherwise the coverage number flatters you.
+3. **Write the bar before the run.** It is the only reason a miss means something.
 4. **Say which parts ran.** "Built" and "working" are different words.
-
-## What's next
-
-Show the range in the App, run the coverage checks on the workspace, and then build the alert that warns before the range stops being right. [One line on the next post, only if the later work has results.]
 
 If you ship a prediction, how do you tell users how wrong it can be, and what tells you when that statement is no longer true?
 
@@ -76,28 +61,29 @@ If you ship a prediction, how do you tell users how wrong it can be, and what te
 
 ## Open points for the author
 
-1. ~~**Event name**~~ Done 2026-12-30: "Databricks Builder Launchpad 2.0", as given by the author (not in the repo docs).
-2. ~~**Repo link**~~ Done 2026-12-30: https://github.com/ChiragVenkateshaiah/skywatch, as given by the author. **Check before publishing that the repository is public**; a post that links a private repo gives readers a dead link.
-3. **Screenshot:** needs the App restarted and the range visible, then stopped again. Per `docs/roadmap_fde.md` M0. If it is not done, delete the placeholder and the "13 min (11–16)" mention is still labelled "built, not deployed".
-4. **Example numbers disagree in the docs.** `M1_RANGE_SHIP_PLAN.md` section 1 writes "13 min (11–15)"; its Step 4 part A (the actual `eta_text`, half-up rounding) writes "13 min (11–16)". With a 2.2765 half-width, 13 gives 10.72 to 15.28, which would round to 11–15. I used 11–16 as the format example only. Check against the real tooltip before publishing.
+1. ~~Event name~~ and ~~repo link~~: done 2026-12-30. **Repo is public (checked 2026-12-31 through the GitHub API).** But the code this post describes (range, App, warning) lives on feature branches, **not on `main`**. A reader following the link would not find it. **Merge before publishing**, which needs your go-ahead for the pull requests (none are open).
+2. **Screenshot:** a screenshot of the deployed map tooltip with the range ("13 min (11–15)") is still needed from the real App. I cannot see the deployed App from here. If it is not taken, delete this line and keep the text claim only after point 3.
+3. **Re-confirm "I checked it on the deployed App".** You confirmed the range in the App earlier; since then the App was redeployed with the redesign (v2 pages) and stopped, and **nobody has seen that version yet**. Check the range still shows before the claim stays.
+4. ~~Example numbers disagree~~ **Settled 2026-12-31** from the real formatter (`lib/range_text.eta_text`): 13.0 with the 2.2765 half-width prints **"13 min (11–15)"**; "11–16" only appears for 13.4. The post uses 11–15.
 5. **LinkedIn:** you type `@Databricks` yourself. Put the Databricks logo (`docs/media/brand/databricks-primary-lockup-full-color-white.svg`) on the thumbnail; the post must not suggest endorsement.
 6. **"Databricks field engineers":** `roadmap_fde.md` says "FDEs". I wrote it out. Confirm the wording is right for what was said. No person is named.
-7. **Newest-days coverage (0.77, 0.71)** comes from the PR #74 experiment, not from v9. v9's own three check days were 0.779, 0.705, 0.833, so I wrote the pooled 77.7 % only.
-8. **Merge order:** per M0, PRs #73 → #74 → #75 and the `feat/m1-range-ship` PR come first. The post says "shipped" only for the scoring job columns.
-9. **Length:** the body is about 770 words including headings and footer, a little over the 700 target. Cut "What I would tell someone doing this" to get under.
-10. **M2 and M3** are not claimed. The `feat/m2-genie-desk` and `feat/m3-warning` branches were not readable here, so the "next" line is a placeholder.
+7. **Numbers to re-check against the docs before posting:** 77.7 % pooled (0.779, 0.705, 0.833) and 72,742 rows; v14 error 1.061 vs 1.139 and its 2.009 minutes / 85.3 % on one day; the chat bar "43 of 44 in each of three runs" and the 42 of 44 miss; the warning rule (2 of the next 4 bins) and the one email at the first evaluation.
+8. **Names and claims left out on purpose:** no staff, crew or gate numbers (SkyWatch has none); no claim that the warning works on real traffic (Gate C needs about 7 days of real forecast runs and has no data yet); no claim that v14 is better in production (not promoted).
+9. **Length:** the body is about **780 words** (excluding comments), about the same as v1's 770 and above a 700 target. Cutting "What I would tell someone doing this" (about 90 words) brings it to about 690.
 
 ## Sources
 
 | Claim | File |
 |---|---|
-| Constant half-width about 2.0 min, about 80 % coverage (PR #74) | `docs/M1_UNCERTAINTY_PLAN.md`, "Step 3 result" |
-| Coverage 0.77 then 0.71 on the newest days | `docs/M1_UNCERTAINTY_PLAN.md`, "Step 3 result"; `docs/M1_RANGE_SHIP_PLAN.md` section 2, fact 3 |
-| The 2.0 came from a different model | `docs/M1_RANGE_SHIP_PLAN.md`, section 2, fact 1 |
-| v9 half-width 2.2765 min (2.276538) | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 2 done"; "Step 3 done" |
-| Check coverage 77.7 % vs target 80 % | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 2 result" |
-| Range columns deployed to scoring job, read back once | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 3 done" |
-| App and briefing range: built, not deployed | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 4, part A" |
-| Chat tools: built, needs 46-item run | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 4, part B" |
-| Live and replay coverage checks: built, not run | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 5", "Step 5b" |
+| Constant half-width won the range experiment (PR #74) | `docs/M1_UNCERTAINTY_PLAN.md`, "Step 3 result" |
+| The first width came from a different model | `docs/M1_RANGE_SHIP_PLAN.md`, section 2, fact 1 |
+| v9 half-width 2.2765 min, stored per version | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 2 done"; "Step 3 done" |
+| 77.7 % coverage on 72,742 replayed rows (0.779, 0.705, 0.833) | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 2 result" and the replay check |
+| Range on the map and in the briefing | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 4, part A" |
+| Chat range tried, missed the bar by one point, reverted and parked | `docs/M1_RANGE_SHIP_PLAN.md`, "Step 4, part B" |
+| v14 error 1.061 vs 1.139; 2.009 min and 85.3 % on one day; not promoted | `docs/RANGE_WIDTH_PLAN.md`; `docs/RUN_LEDGER.md` (runs 3, 4, 8) |
+| Warning rule, assumed 90 an hour, no gate or crew data | `docs/M3_WARNING_PLAN.md`, sections 3 and 7 |
+| One email at the first evaluation; the reminder never arrived; dropped | `docs/M3_WARNING_PLAN.md`, "Gate B result" and the 2026-12-31 decision |
 | The advice and the demo framing | `docs/roadmap_fde.md`, sections 1 and 5 |
+
+*(The docs named above live on different feature branches; see `docs/MERGE_PLAN.md` for which.)*
