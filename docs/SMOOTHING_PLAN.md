@@ -126,3 +126,25 @@ Next: step 2 (code and tests, no compute). Step 4 needs compute and a go-ahead, 
 - **How it runs:** the experiment job takes the spec name as a parameter **baked in at deploy time**, so a run needs `bundle deploy --var="experiment=m1_smoothing"` first. Checked with `bundle plan` from a throwaway merge (`deploy/app-redesign` + this branch; 584 tests pass, `ruff` clean): **1 job changed (`skywatch_experiment`), 0 added, 0 deleted, 30 unchanged**. A later deploy without the variable resets the job to its default spec.
 - **Cost class:** one ledger run (#7 of 10) for the whole experiment; 9 fits (the learning curve's 9 fits took about 2 minutes) plus one extra window query over 38 days, so likely well under an hour (the job's timeout is 2 hours); new table `skywatch.ml.m1_smoothing` and rows in `ml.experiment_runs`. It changes no model, alias or prediction table.
 - **Rule (frozen):** S180 is better than B only if it beats B by at least 2 % mean MAE and wins on at least 6 of 8 held-out days; S300 is report-only. A miss is reported as a miss.
+
+### 2026-12-31: RESULT: **NOT CONFIRMED** (frozen rule missed; smoothing adds nothing measurable)
+- **Run:** `skywatch_experiment` with `m1_smoothing`, run 491863850449807, `SUCCESS` in 2.5 min (ledger #7). 72 rows in `skywatch.ml.m1_smoothing` (8 days x 3 arms x 3 seeds), one spec hash `06f1b2844685f741` (the frozen one), 21,488 to 25,654 test rows per day. No model, alias or prediction table was touched.
+- **Frozen rule (S180 beats B by at least 2 % mean MAE and wins on at least 6 of 8 days):** S180 won **4 of 8** days, mean gain **+0.1 %**. **Missed on both clauses.** S300 (report-only): won 6 of 8, mean gain +0.12 %: also negligible.
+
+| Held-out day | n | B MAE | S180 | S300 | S180 vs B | S300 vs B |
+|---|---|---|---|---|---|---|
+| 2023-06-01 | 24,688 | 1.2439 | 1.2383 | 1.2423 | +0.45 % | +0.13 % |
+| 2023-08-01 | 25,654 | 1.2173 | 1.2093 | 1.2095 | +0.66 % | +0.64 % |
+| 2024-06-01 | 25,591 | 1.2419 | 1.2431 | 1.2392 | -0.10 % | +0.21 % |
+| 2024-08-01 | 25,017 | 1.0318 | 1.0338 | 1.0308 | -0.20 % | +0.10 % |
+| 2025-02-01 | 23,118 | 1.5392 | 1.5467 | 1.5382 | -0.49 % | +0.06 % |
+| 2025-06-01 | 24,516 | 1.0588 | 1.0559 | 1.0574 | +0.28 % | +0.13 % |
+| 2026-10-01 | 25,050 | 1.5721 | 1.5638 | 1.5724 | +0.53 % | -0.02 % |
+| 2026-11-01 | 21,488 | 1.8237 | 1.8277 | 1.8290 | -0.22 % | -0.29 % |
+| **mean of days** | | **1.3411** | **1.3398** | **1.3399** | **+0.09 %** (of means) | **+0.12 %** |
+
+  (Each cell is the mean of 3 seeds.) The largest gain on one day is 0.01 minute (0.6 s).
+- **Noise:** the standard deviation across the 3 seeds is about **0.005 min per day** for every arm (largest 0.015), the same size as the daily differences between arms. The day-by-day wins and losses cannot be told from seed noise.
+- **What this means (and does not):** with these four smoothed features, windows of 3 and 5 minutes, and this training pool, smoothing **does not improve Model 1 measurably**. Likely reason (not tested): the model already has the speed, climb rate and distance trend it needs from the raw features and the distance-to-airport signal. Not shown: that no smoothing could help (other windows, other features, the live 15-second data, last-10-minutes MAE, which the plan listed as optional and was not run).
+- **Consequence for the plan:** do not add smoothing to the production feature set. Recorded as a miss, not a pass. The idea of tuning the data further should look elsewhere (for example the freshness fix, which removes ghosts, and more recent training data, which is where v13/v14's gain came from).
+- **Housekeeping:** the job `skywatch_experiment` is still deployed with `experiment=m1_smoothing` (the next deploy without the variable resets it). The results table stays as the record.
