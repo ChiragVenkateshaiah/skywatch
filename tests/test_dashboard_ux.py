@@ -20,10 +20,9 @@ def test_the_briefing_says_when_it_describes_a_stored_picture():
     assert "app_view.briefing_note(_state)" in SRC
 
 
-def test_the_kpi_tiles_use_captions_not_text_deltas():
+def test_the_kpi_tiles_have_no_text_deltas_and_no_arrows():
     block = SRC[pos("k1, k2, k3, k4 = st.columns(4)"):pos('if not flags.empty:\n    st.markdown("**Alerts:**')]
-    assert "delta" not in block.replace("# a caption, not a delta: a delta draws an up arrow that reads as \"it went up\"", "")
-    assert block.count(".caption(") == 3
+    assert "delta" not in block and "st.metric(" not in block                 # cards: the sub line sits inside the card, no up arrow
 
 
 def test_the_reload_button_no_longer_contradicts_its_note():

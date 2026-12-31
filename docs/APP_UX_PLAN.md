@@ -29,3 +29,18 @@ The review that led here is the list of seven points in the conversation; the ev
 - The caption under the map still says "About 8 in 10 landings fall inside it" while the measured values are 77.7 % (v9, 3 check days). It could quote the measured number.
 - The demand chart is nearly flat at AAR 90 on replay data; that is the data, not the layout.
 - The "Alerts" tile and the future M3 warning have no shared place yet; the health panel line is a placeholder for it.
+
+## Theme prototype (Tier 1), 2026-12-31: built and tested locally, NOT deployed
+Branch `feat/app-theme` (cut from `feat/app-ux`). Decision: the user asked to prototype the theme; this is a prototype for review, not a change to the live App.
+- **`app/.streamlit/config.toml`:** a light theme: primary `#1559C7`, background `#F6F8FB`, secondary background `#E8EEF6`, text `#14213D`, sans-serif font. Local colours only.
+- **`app/style.py`:** one small stylesheet applied once from `app.py` for every page: a system font stack (no web font, no image, no URL), KPI cards, rounded banners, expanders and buttons, a hover accent on the starter questions.
+- **KPI tiles are now cards** (`app_view.kpi_html`, everything escaped) with the sub line inside the card; chart colours come from the theme (`style.ACCENT`, `style.CAPACITY`).
+- **Tests:** `tests/test_app_theme.py` pins: only keys this Streamlit version knows; valid hex colours; text and accent contrast (body text at least 7:1, accent and white-on-accent at least 4.5:1, status text at least 4.5:1); no external resource in the CSS; the accent equals the theme's primary colour; the stylesheet applied once from the entry point; equal minimum card height; no background on Streamlit's generic block wrapper.
+  15 deliberate breakages, all caught (two were found by looking at the render: uneven card heights, and white boxes behind every section; both fixed and pinned). Suite 419, `ruff` clean.
+- **Seen:** the dashboard (top and bottom, both expanders open) and the chat page, rendered locally on live workspace data with Playwright.
+- **Not seen / unverified:**
+  - the **deployed** App (needs a login) and the **map** (this sandbox cannot load its tiles);
+  - whether the deploy copies the hidden `.streamlit` folder, so that Streamlit reads the theme there (a runtime check is `st.get_option("theme.primaryColor")`);
+  - the CSS selectors were checked against Streamlit 1.38 only: a different version may stop them applying (nothing breaks, the page just looks plainer);
+  - a **dark** theme, a phone view, and printing are not covered.
+- **To ship:** a deploy of the App (restart, then it stops itself after about 24 hours), after the same UX-pass decisions (health read access). The branch order is `feat/app-ux` first, then `feat/app-theme`.

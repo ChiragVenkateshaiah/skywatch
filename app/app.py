@@ -10,9 +10,12 @@ import os
 
 import streamlit as st
 
+import style
+
 APT_ICAO = os.environ.get("SKYWATCH_APT_ICAO", "KATL")
 
 st.set_page_config(page_title=f"SkyWatch — {APT_ICAO} Arrival Manager", layout="wide")
+style.apply()   # one small local stylesheet for every page (style.py)
 
 st.navigation([
     st.Page("dashboard.py", title=f"{APT_ICAO} Arrival Manager", icon="✈️", default=True),

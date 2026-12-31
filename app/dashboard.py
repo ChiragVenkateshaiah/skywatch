@@ -25,6 +25,7 @@ import pydeck as pdk
 import streamlit as st
 
 import data
+import style
 from lib import app_view, range_text
 from pagefix import align_page_hash
 
@@ -168,18 +169,19 @@ headroom = (round(AAR_PER_BIN - round(float(fc["predicted_mean"].iloc[peak_i]), 
 n_kind = flags["kind"].value_counts().to_dict() if not flags.empty else {}
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("Inbound now", "—" if preds.empty else f"{len(preds)}")
-k2.metric("Predicted next 3 h", "—" if pd.isna(next3h) else f"{next3h:.0f}",
-          help="Model 2's predicted arrivals over the next 3 hours, against the AAR over the same time.")
-if not pd.isna(capacity_3h):
-    k2.caption(f"capacity {capacity_3h:.0f}")       # a caption, not a delta: a delta draws an up arrow that reads as "it went up"
-k3.metric("Peak 15-min headroom", "—" if pd.isna(headroom) else f"{headroom:+.1f}",
-          help=f"AAR per 15 min ({AAR_PER_BIN:.1f}) minus the busiest predicted bin. Negative = over capacity.")
-if peak_i is not None:
-    k3.caption(f"at {fc['bin_start_ts'].iloc[peak_i]:%H:%M} UTC")
-k4.metric("Alerts", str(sum(n_kind.values())),
-          help="Model 3 rules: emergency squawk, go-around, holding pattern — in the current Model 1 picture.")
-k4.caption(" · ".join(f"{n} {k.replace('_', '-')}" for k, n in n_kind.items()) or "none")
+k1.markdown(app_view.kpi_html("Inbound now", "—" if preds.empty else f"{len(preds)}"), unsafe_allow_html=True)
+k2.markdown(app_view.kpi_html("Predicted next 3 h", "—" if pd.isna(next3h) else f"{next3h:.0f}",
+                              None if pd.isna(capacity_3h) else f"capacity {capacity_3h:.0f}",
+                              "Model 2's predicted arrivals over the next 3 hours, against the AAR over the same time."),
+            unsafe_allow_html=True)
+k3.markdown(app_view.kpi_html("Peak 15-min headroom", "—" if pd.isna(headroom) else f"{headroom:+.1f}",
+                              None if peak_i is None else f"at {fc['bin_start_ts'].iloc[peak_i]:%H:%M} UTC",
+                              f"AAR per 15 min ({AAR_PER_BIN:.1f}) minus the busiest predicted bin. Negative = over capacity."),
+            unsafe_allow_html=True)
+k4.markdown(app_view.kpi_html("Alerts", str(sum(n_kind.values())),
+                              " · ".join(f"{n} {k.replace('_', '-')}" for k, n in n_kind.items()) or "none",
+                              "Model 3 rules: emergency squawk, go-around, holding pattern — in the current Model 1 picture."),
+            unsafe_allow_html=True)
 
 if not flags.empty:
     st.markdown("**Alerts:** " + " · ".join(
@@ -243,10 +245,10 @@ with col_chart:
         st.info("No Model 2 forecast yet.")
     else:
         base = alt.Chart(fc).encode(x=alt.X("bin_start_ts:T", title="UTC"))
-        band = base.mark_area(opacity=0.2, color="#4c78a8").encode(
+        band = base.mark_area(opacity=0.2, color=style.ACCENT).encode(
             y=alt.Y("predicted_q10:Q", title="arrivals per 15 min"), y2="predicted_q90:Q")
-        line = base.mark_line(point=True, color="#4c78a8").encode(y="predicted_mean:Q")
-        aar = alt.Chart(pd.DataFrame({"y": [AAR_PER_BIN]})).mark_rule(color="#d62728", strokeDash=[6, 4]).encode(y="y:Q")
+        line = base.mark_line(point=True, color=style.ACCENT).encode(y="predicted_mean:Q")
+        aar = alt.Chart(pd.DataFrame({"y": [AAR_PER_BIN]})).mark_rule(color=style.CAPACITY, strokeDash=[6, 4]).encode(y="y:Q")
         st.altair_chart((band + line + aar).properties(height=330), use_container_width=True)
         st.caption("Line = predicted · band = likely range · red dashed = capacity (AAR per 15 min)")
 

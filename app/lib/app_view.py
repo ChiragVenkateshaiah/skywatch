@@ -2,6 +2,7 @@
 """Pure view helpers for the dashboard (docs/APP_UX_PLAN.md). No Streamlit, no Spark: tested here, copied into app/lib by scripts/sync_app_lib.py."""
 from __future__ import annotations
 
+import html
 import math
 
 import pandas as pd
@@ -80,3 +81,11 @@ def health_lines(rows: list[dict]) -> list[dict]:
             suffix = " This is a replay of stored data, not live traffic." if ct == "coverage_replay" else ""
             out.append({"text": f"{_LABEL[ct]}: {r['detail']}.{suffix}", "level": level})
     return out
+
+
+def kpi_html(label: str, value: str, sub: str | None = None, hint: str | None = None) -> str:
+    """One KPI card as HTML. Everything is escaped, so a label or a value can never inject markup. `hint` is the hover text."""
+    esc = lambda t: html.escape(str(t), quote=True)   # noqa: E731
+    title = f' title="{esc(hint)}"' if hint else ""
+    subline = f'<div class="sw-kpi-sub">{esc(sub)}</div>' if sub else ""
+    return f'<div class="sw-kpi"{title}><div class="sw-kpi-label">{esc(label)}</div><div class="sw-kpi-value">{esc(value)}</div>{subline}</div>'
