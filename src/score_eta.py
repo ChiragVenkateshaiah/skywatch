@@ -35,7 +35,7 @@ try:
     dbutils.widgets.text("model_name", "skywatch.ml.eta_touchdown")
     dbutils.widgets.text("model_alias", "champion")
     dbutils.widgets.text("max_dist_nm", "120")
-    dbutils.widgets.text("freshness_min", "20")
+    dbutils.widgets.text("freshness_min", "1")    # 1 min: older reports are aircraft that left coverage (docs/STALE_AIRCRAFT_PLAN.md)
     STREAM = dbutils.widgets.get("stream_schema")
     READ_STREAM = dbutils.widgets.get("read_stream_schema").strip() or STREAM
     MODEL_NAME = dbutils.widgets.get("model_name")
@@ -44,7 +44,7 @@ try:
     FRESHNESS_MIN = int(dbutils.widgets.get("freshness_min"))
 except Exception:
     STREAM, MODEL_NAME, ALIAS, MAX_DIST_NM, FRESHNESS_MIN = (
-        "skywatch.stream", "skywatch.ml.eta_touchdown", "champion", 120.0, 20,
+        "skywatch.stream", "skywatch.ml.eta_touchdown", "champion", 120.0, 1,
     )
     READ_STREAM = STREAM
 print(f"model {MODEL_NAME}@{ALIAS} | inbound <= {MAX_DIST_NM} nm | last {FRESHNESS_MIN} min "
