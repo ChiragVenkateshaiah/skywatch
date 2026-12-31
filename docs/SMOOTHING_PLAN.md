@@ -119,3 +119,10 @@ Next: step 2 (code and tests, no compute). Step 4 needs compute and a go-ahead, 
 - **Nothing ran:** no job, no results table (`skywatch.ml.m1_smoothing` does not exist), no compute. To run it later:
   `databricks bundle run skywatch_experiment -t dev --var=experiment=m1_smoothing` (uses compute quota; needs its own go-ahead).
 - Still unchecked: that `snapshot_ts` is on whole seconds (one read-only query before the run).
+
+### 2026-12-31: pre-run checks (offline and read-only), run NOT started
+- **Spec:** `experiments/m1_smoothing.yml` loads; hash is still `06f1b2844685f741` (frozen, unchanged); arms B, S180, S300; 8 held-out days; seeds 1 to 3; windows {180, 300} s; results table `skywatch.ml.m1_smoothing`; **9 fits**.
+- **The open question "is `snapshot_ts` on whole seconds?" is answered: no.** Snapshots carry sub-second parts (for example `23:58:59.001`, `23:59:59.532`). `lib/smoothing.py` truncates to whole seconds on purpose (documented, tested), so the effect is a window edge that can move by under one second on 60-second data. Not a blocker; stated here so it is not a surprise.
+- **How it runs:** the experiment job takes the spec name as a parameter **baked in at deploy time**, so a run needs `bundle deploy --var="experiment=m1_smoothing"` first. Checked with `bundle plan` from a throwaway merge (`deploy/app-redesign` + this branch; 584 tests pass, `ruff` clean): **1 job changed (`skywatch_experiment`), 0 added, 0 deleted, 30 unchanged**. A later deploy without the variable resets the job to its default spec.
+- **Cost class:** one ledger run (#7 of 10) for the whole experiment; 9 fits (the learning curve's 9 fits took about 2 minutes) plus one extra window query over 38 days, so likely well under an hour (the job's timeout is 2 hours); new table `skywatch.ml.m1_smoothing` and rows in `ml.experiment_runs`. It changes no model, alias or prediction table.
+- **Rule (frozen):** S180 is better than B only if it beats B by at least 2 % mean MAE and wins on at least 6 of 8 held-out days; S300 is report-only. A miss is reported as a miss.
