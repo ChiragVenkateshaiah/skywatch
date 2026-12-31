@@ -30,8 +30,10 @@ def replay_bins(state: str) -> list[dict]:
 
 def bins_table_sql(schema: str, state: str) -> str:
     rows = ", ".join(f"({b['horizon_step']}, {b['predicted_mean']}, {b['predicted_q90']}, '{LABEL} {state}')" for b in replay_bins(state))
-    return (f"CREATE OR REPLACE TABLE {schema}.{BINS_TABLE} (horizon_step INT, predicted_mean DOUBLE, predicted_q90 DOUBLE, label STRING) "
-            f"COMMENT 'M3 gate B {LABEL} data: not a forecast, not live' AS SELECT * FROM VALUES {rows} AS t(horizon_step, predicted_mean, predicted_q90, label)")
+    # no column list: Databricks refuses a schema in CREATE OR REPLACE TABLE ... AS SELECT (found on the first run); the types come from the CASTs
+    return (f"CREATE OR REPLACE TABLE {schema}.{BINS_TABLE} COMMENT 'M3 gate B {LABEL} data: not a forecast, not live' AS "
+            f"SELECT CAST(horizon_step AS INT) AS horizon_step, CAST(predicted_mean AS DOUBLE) AS predicted_mean, "
+            f"CAST(predicted_q90 AS DOUBLE) AS predicted_q90, label FROM VALUES {rows} AS t(horizon_step, predicted_mean, predicted_q90, label)")
 
 
 def view_sql(schema: str) -> str:
@@ -82,7 +84,7 @@ def alert_request(warehouse_id: str, email: str, query_text: str) -> dict:
             "source": {"name": "warn_flag"},
             "comparison_operator": "GREATER_THAN",
             "threshold": {"value": {"double_value": 0}},
-            "empty_result_state": "UNKNOWN",
+            "empty_result_state": "OK",   # the API refuses UNKNOWN here (first create call, 2026-12-31); an empty result means no warning
             "notification": {"notify_on_ok": False, "retrigger_seconds": COOLDOWN_SECONDS, "subscriptions": [{"user_email": email}]},
         },
         "schedule": {"quartz_cron_schedule": f"0 0/{EVAL_EVERY_MIN} * * * ?", "timezone_id": "UTC", "pause_status": "UNPAUSED"},

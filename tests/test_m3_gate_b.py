@@ -147,3 +147,18 @@ def test_the_driver_looks_the_email_up_at_run_time_and_is_marked_not_run():
     assert "workspace_user_email()" in src and "/api/2.0/preview/scim/v2/Me" in src
     assert "NOT RUN YET" in src.splitlines()[0]
     assert "trashed alert" in src and "DELETE" in src                           # a cleanup path exists for everything it creates
+
+
+def test_the_table_statement_has_no_column_list_and_casts_the_types():
+    """The first workspace call failed: 'Schema may not be specified in a Replace Table As Select'. The SQL must be an RTAS without a column list."""
+    q = gb.bins_table_sql("skywatch.stream", "overload")
+    assert not re.search(r"TABLE\s+[\w.]+\s*\(", q), q                       # no '(col type, ...)' list after the table name
+    for cast in ("CAST(horizon_step AS INT)", "CAST(predicted_mean AS DOUBLE)", "CAST(predicted_q90 AS DOUBLE)"):
+        assert cast in q, cast
+    assert "AS SELECT" in q and "COMMENT" in q.split("AS SELECT")[0]
+
+
+def test_an_empty_result_means_ok_because_the_api_refuses_unknown():
+    """The first create call failed: 'contains UNKNOWN in evaluation empty result state'. An empty result must read as no warning."""
+    ev = gb.alert_request("wh", "user@example.test", "SELECT 1")["evaluation"]
+    assert ev["empty_result_state"] == "OK"

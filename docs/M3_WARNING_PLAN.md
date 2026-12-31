@@ -136,3 +136,9 @@ No change to Model 1 or Model 2, the App, the chat or the Genie space. No crew o
 - **Unverified until the first call:** the Alerts v2 field names in the request body, the `retrigger_seconds` behaviour as a 30-minute reminder, and whether a SQL alert notifies on a fresh TRIGGERED state at its first
   evaluation. A wrong field name fails harmlessly at creation. Cost class: counts as **one ledger run** for the whole test, with about 12 alert evaluations noted next to it.
 - **Pass bar (frozen, section 5, Gate B):** an email arrives; exactly the emails above; the quiet replay sends nothing. A miss is recorded as a miss.
+
+### 2026-12-31: Gate B started on the workspace (user approved; ledger run 6, logged before the start)
+- **Two defects the first live calls exposed, both in my offline build, both fixed with tests (443 pass):** (1) the table statement was a `CREATE OR REPLACE TABLE` with a column list before `AS SELECT`, which Databricks refuses (nothing was created); it now casts the types in the SELECT. (2) The alert body used `empty_result_state: UNKNOWN`, which the API refuses at creation; it is now `OK` (an empty result means no warning). The driver also now prints the workspace's error text.
+- **Setup and alert:** table and view created (`m3_gate_b_bins`, `m3_gate_b_forecast`, REPLAY, overload state); the alert query read back by SQL returned `bins_over=2, run_age_min=1, warn_flag=1` as designed; alert `219708558088257` created 10:17:44 UTC, ACTIVE, every 5 minutes.
+- **Schedule:** evaluations at :00 and :05 of each 5 minutes; expected email 1 at 10:20, none until the 30-minute reminder at about 10:50, then switch to quiet at 10:55, two quiet evaluations (11:00, 11:05), cleanup at 11:07 UTC.
+- **Result:** pending (the user confirms how many emails arrived and when).

@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -29,8 +30,11 @@ def call(method: str, path: str, body: dict | None = None) -> dict:
     host = os.environ["DATABRICKS_HOST"].rstrip("/")
     req = urllib.request.Request(host + path, method=method, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Authorization": f"Bearer {os.environ.get('DATABRICKS_TOKEN', '')}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return json.loads(r.read() or b"{}")
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:   # say what the workspace said, not just the status code
+        raise SystemExit(f"{method} {path} failed: HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:600]}") from None
 
 
 def sql(statement: str) -> dict:
