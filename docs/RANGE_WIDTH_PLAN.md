@@ -95,3 +95,7 @@ Steps 2 and 3 are 2 runs; with step 4 that is up to 5 of the 7 remaining in the 
 - Same numbers as the earlier print-only run (2.009 min, 85.3 %), so the cross-fit is reproducible.
 - **Not changed:** aliases (champion still v9, challenger v14), predictions, the App. The promotion guard (`require_range_for_apply`) is now satisfied for v14, which only means a promotion is no longer blocked, not that it is approved.
 - **Still open (acceptance step C):** verify v14's range on new unseen days as data arrives; today's check is a single day (2026-09-01).
+
+### 2026-12-31: Decision (user): hold at v9, do not promote v14 now
+- Asked "promote or hold" with the facts (v14 test MAE 1.061 vs v9 1.139; width 2.009 min, check coverage 85.3 % on one day; a promotion costs 2 of the 2 remaining runs). The user chose **hold at v9**.
+- v14 stays `@challenger`, its width stays stored, the champion and everything the App shows are unchanged. Revisit after the user has seen the redesigned App, with one combined step: promotion (if approved), the freshness fix taking effect, and the first collection window, inside the 2 remaining runs of the window or in the next window (from 2027-01-06 08:00 UTC).
