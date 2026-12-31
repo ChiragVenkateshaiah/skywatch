@@ -135,3 +135,48 @@ RETURN
   FROM skywatch.stream.predictions_scored
   WHERE covered IS NOT NULL
   HAVING count(*) > 0;
+-- ;;
+-- PROPOSED FOR V2 (not applied; docs/M2_GENIE_DESK_PLAN.md, "v2 proposal (not run)"). The two functions below
+-- are new. The seven above are unchanged. Both exist because Genie ignored instructions for B03 (listed 3
+-- flights, not the first) and B05 (returned a count, not the callsign list): the shape is fixed in SQL.
+-- ;;
+CREATE OR REPLACE FUNCTION skywatch.genie.next_arrival()
+RETURNS TABLE (rank INT, callsign STRING, ac_type STRING, eta_min DOUBLE, eta_low_min DOUBLE,
+               eta_high_min DOUBLE, touchdown_utc STRING, dist_nm DOUBLE, phase STRING,
+               scored_at TIMESTAMP, run_age_min DOUBLE)
+COMMENT 'The ONE aircraft that Model 1 predicts will land next at KATL, from the latest run: exactly one row (rank 1), the smallest predicted minutes to touchdown. It has the range (low to high, about 8 in 10 landings fall inside), the touchdown time (HH:MM UTC), distance (nm) and phase. run_age_min says how old the run is; a large value means the data is a replay or stale. Use it for: which flight lands next, who lands first. Do not use it for a list. No rows means Model 1 has not run.'
+RETURN
+  SELECT CAST(1 AS INT) AS rank,
+         coalesce(nullif(trim(callsign), ''), icao) AS callsign,
+         ac_type,
+         round(predicted_eta_min, 1) AS eta_min,
+         round(eta_lo_min, 1) AS eta_low_min,
+         round(eta_hi_min, 1) AS eta_high_min,
+         date_format(predicted_touchdown_ts, 'HH:mm') AS touchdown_utc,
+         round(dist_to_apt_nm, 0) AS dist_nm,
+         phase,
+         scored_at,
+         round((unix_timestamp(current_timestamp()) - unix_timestamp(scored_at)) / 60, 0) AS run_age_min
+  FROM skywatch.stream.predictions
+  WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions)
+  ORDER BY predicted_eta_min, icao
+  LIMIT 1;
+-- ;;
+CREATE OR REPLACE FUNCTION skywatch.genie.arrivals_surely_within(
+  minutes INT COMMENT 'Window in minutes, 1 to 180')
+RETURNS TABLE (callsign STRING, ac_type STRING, eta_min DOUBLE, eta_low_min DOUBLE,
+               eta_high_min DOUBLE, touchdown_utc STRING, scored_at TIMESTAMP, run_age_min DOUBLE)
+COMMENT 'The LIST of aircraft (one row each, callsign first) that Model 1 predicts will surely land at KATL within the next N minutes: the whole range ends inside N minutes (eta_high_min at most N), in the latest run, soonest end of range first. It is a list, not a count: for a count use arrivals_count_next (surely_within). run_age_min says how old the run is; a large value means the data is a replay or stale. Use it for: which aircraft are surely landing within N minutes, list the aircraft whose whole range is inside N minutes. No rows means none, or Model 1 has not run.'
+RETURN
+  SELECT coalesce(nullif(trim(callsign), ''), icao) AS callsign,
+         ac_type,
+         round(predicted_eta_min, 1) AS eta_min,
+         round(eta_lo_min, 1) AS eta_low_min,
+         round(eta_hi_min, 1) AS eta_high_min,
+         date_format(predicted_touchdown_ts, 'HH:mm') AS touchdown_utc,
+         scored_at,
+         round((unix_timestamp(current_timestamp()) - unix_timestamp(scored_at)) / 60, 0) AS run_age_min
+  FROM skywatch.stream.predictions
+  WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions)
+    AND eta_hi_min <= least(greatest(minutes, 1), 180)
+  ORDER BY eta_hi_min, callsign;
