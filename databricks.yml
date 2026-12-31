@@ -199,6 +199,11 @@ variables:
       passes — this is the human-approval step: re-run with this set only after reading the
       report from a prior dry run.
     default: "false"
+  eta_allow_no_range:
+    description: >-
+      "false" = with eta_promote_apply=true, refuse unless eta_interval has a range width for the challenger's
+      version. "true" = promote anyway; the App and the briefing then show no range until a width exists.
+    default: "false"
 
   # --- Model 2: arrival demand forecast (src/forecast_demand.py) ---
   demand_horizon_bins:

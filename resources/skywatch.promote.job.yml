@@ -2,7 +2,8 @@
 # Evaluates @challenger vs @champion on a pinned holdout and reports a promote/hold
 # recommendation. Never flips @champion on its own — see src/promote_eta.py.
 #   databricks bundle run skywatch_promote_eta -t dev                                    # dry run
-#   databricks bundle run skywatch_promote_eta -t dev --var="eta_promote_apply=true"      # apply
+#   databricks bundle run skywatch_promote_eta -t dev --var="eta_promote_apply=true"      # apply (refuses without a range width
+#                                                                                        # for the challenger; --var="eta_allow_no_range=true" overrides)
 
 resources:
   jobs:
@@ -27,6 +28,7 @@ resources:
               noise_band_pct: ${var.eta_noise_band_pct}
               max_band_regression_min: ${var.eta_max_band_regression_min}
               apply: ${var.eta_promote_apply}
+              allow_no_range: ${var.eta_allow_no_range}
 
       queue:
         enabled: true

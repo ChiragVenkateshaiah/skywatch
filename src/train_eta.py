@@ -6,7 +6,7 @@
 # MAGIC until it touches down. Training set = `skywatch.stream.gold_arrival_tracks` (one row per
 # MAGIC pre-touchdown report of a detected landing, labelled `minutes_to_touchdown`).
 # MAGIC
-# MAGIC - **Split is time-based**: train on the earlier backfill days, test on the latest — never
+# MAGIC - **Split is by whole days**: the test day is held out whole and every other day trains — never
 # MAGIC   split a trajectory across folds (every report of one arrival shares its conditions).
 # MAGIC - **Baseline to beat**: `dist_to_apt_nm / gs_kt * 60` (fly straight in at current speed).
 # MAGIC - **Primary metric**: MAE in minutes, **reported by distance band** — accuracy inside
@@ -103,8 +103,9 @@ pdf = eta_pandas(
 print(f"{len(pdf):,} rows | {pdf.seg_id.nunique():,} arrivals | dates {sorted(pdf.obs_date.unique())}")
 
 # COMMAND ----------
-# MAGIC %md ## 2. Time-based split
-# MAGIC Everything before the test day trains; the test day is held out whole. A slice of the
+# MAGIC %md ## 2. Split by test day
+# MAGIC Every day except the test day trains (the code is `train_pool = pdf[~is_test]`, so days after the test day
+# MAGIC train too); the test day is held out whole. A slice of the
 # MAGIC train days is carved off as the Hyperopt validation set (again by whole days where
 # MAGIC possible, else by arrival).
 
