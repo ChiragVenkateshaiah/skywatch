@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+from lib.smoothing import SMOOTH_COLUMNS, windows_needed
+
 from .checkpoint import all_fits
 from .features import CALENDAR_COLUMNS
 from .folds import day_folds, pair_folds
@@ -51,6 +53,13 @@ class Experiment:
     def needs_calendar(self) -> bool:
         return any(c in CALENDAR_COLUMNS for cols in self.arms.values() for c in cols)
 
+    def smoothing_windows(self) -> set[int]:
+        """The trailing windows (seconds) some arm asks for; empty for every spec that adds no smoothed column."""
+        return windows_needed(c for cols in self.arms.values() for c in cols)
+
+    def needs_smoothing(self) -> bool:
+        return bool(self.smoothing_windows())
+
 
 def _day(x) -> str:
     """YAML turns an unquoted 2024-06-01 into a date object; days are always ISO text here."""
@@ -68,7 +77,7 @@ def load(path: str | Path) -> Experiment:
     baseline = raw.get("baseline", "B")
     if baseline not in arms:
         raise ValueError(f"baseline arm {baseline!r} is not defined")
-    known = WEATHER_COLUMNS | set(CALENDAR_COLUMNS)
+    known = WEATHER_COLUMNS | set(CALENDAR_COLUMNS) | SMOOTH_COLUMNS
     for name, cols in arms.items():
         bad = [c for c in cols if c not in known]
         if bad:

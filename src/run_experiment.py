@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 from pyspark.sql import functions as F
 
+from lib import smoothing
 from lib.experiments import checkpoint, rules, spec
 from lib.experiments.features import add_calendar_features
 from lib.weather import add_weather_features
@@ -44,15 +45,21 @@ TARGET = ETA_TARGET
 # COMMAND ----------
 confirmed = (spark.table(f"{exp.schema}.gold_touchdowns").where(F.col("touchdown_confidence") == "confirmed")
              .select("seg_id"))
+tracks = spark.table(f"{exp.schema}.gold_arrival_tracks").join(confirmed, "seg_id")
+# Smoothed motion features (docs/SMOOTHING_PLAN.md) are built here, on the WHOLE segment, BEFORE the filters below: a filter first
+# would cut the history a later row sees, and live scoring has no such cut. Specs that add no smoothed column skip this loop.
+for w in sorted(exp.smoothing_windows()):
+    tracks = smoothing.add_smoothed_features(tracks, w)
+SMOOTH_COLS = sorted({c for cols in exp.arms.values() for c in cols if c in smoothing.SMOOTH_COLUMNS})
 sdf = add_eta_features(
-    spark.table(f"{exp.schema}.gold_arrival_tracks").join(confirmed, "seg_id")
+    tracks
     .where(F.col(TARGET).between(0.5, 40))
     .where(F.col("dist_to_apt_nm").isNotNull() & F.col("alt_ft").isNotNull())
     .where(F.col("gs_kt") > 60)
     .withColumn("obs_date", F.date_format("snapshot_ts", "yyyy-MM-dd"))
     .where(F.col("obs_date").isin(exp.days))
 ).withColumn("baseline_pred", F.col("dist_to_apt_nm") / F.col("gs_kt") * 60)
-pdf = eta_pandas(sdf.select("seg_id", "obs_date", "snapshot_ts", TARGET, "baseline_pred", *ETA_FEATURES).toPandas())
+pdf = eta_pandas(sdf.select("seg_id", "obs_date", "snapshot_ts", TARGET, "baseline_pred", *ETA_FEATURES, *SMOOTH_COLS).toPandas())
 if exp.needs_weather():
     pdf = add_weather_features(pdf, spark.table(exp.weather_table).toPandas())
 if exp.needs_calendar():
