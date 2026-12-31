@@ -1,0 +1,37 @@
+# SkyWatch — one long live collection run for a weekly window (src/poller.py, docs/COLLECTION_WINDOW_PLAN.md).
+# On demand, NO schedule: the scheduled poller would create about 12 runs an hour; this is ONE run that polls for `poll_seconds`.
+# It counts as ONE run in docs/RUN_LEDGER.md (log it before it starts). Cancel the run in the UI to stop early.
+#   databricks bundle run skywatch_collect_window -t dev                           (4 hours)
+#   databricks bundle run skywatch_collect_window -t dev --params poll_seconds=3600  (a 1-hour trial)
+# Note the start and end time: they are the window_start / window_end of skywatch_window_process.
+
+resources:
+  jobs:
+    skywatch_collect_window:
+      name: skywatch-collect-window
+      max_concurrent_runs: 1
+      timeout_seconds: 17100         # 4 h 45 min: the default window plus margin; a stuck run cannot burn the quota for a day
+      tags:
+        project: skywatch
+        component: ingestion
+      parameters:
+        - name: poll_seconds
+          default: "14400"
+      tasks:
+        - task_key: poll
+          notebook_task:
+            notebook_path: ../src/poller.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.core_schema}
+              volume: ${var.landing_volume}
+              apt_icao: ${var.apt_icao}
+              apt_lat: ${var.apt_lat}
+              apt_lon: ${var.apt_lon}
+              radius_nm: ${var.radius_nm}
+              poll_seconds: "{{job.parameters.poll_seconds}}"
+              poll_interval_seconds: ${var.poll_interval_seconds}
+              api_base_url: ${var.api_base_url}
+              source_name: ${var.source_name}
+      queue:
+        enabled: true
