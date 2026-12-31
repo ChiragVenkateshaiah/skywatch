@@ -23,7 +23,7 @@ resources:
               model_name: ${var.catalog}.ml.eta_touchdown
               model_alias: champion
               max_dist_nm: "120"
-              freshness_min: "20"
+              freshness_min: "1"
 
       schedule:
         quartz_cron_expression: "0 6/10 * * * ?"   # every 10 min, offset 6 min past
