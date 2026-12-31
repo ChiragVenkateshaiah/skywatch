@@ -50,6 +50,7 @@ resources:
               stream_schema: ${var.catalog}.${var.stream_schema}
               model_name: ${var.catalog}.ml.eta_touchdown
               test_date: ${var.eta_test_date}
+              day_filter: ${var.eta_day_filter}
               max_evals: ${var.eta_max_evals}
               run_automl: "false"
               ab_table_version: ""

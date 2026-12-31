@@ -37,6 +37,7 @@
 # MAGIC | `gold_irregularities` | one row per segment with an arrival irregularity — **Model 3** (rules) | `apt_icao, event_ts` |
 # MAGIC | `gold_arrival_tracks` | one row per (aircraft, time) pre-touchdown — **Model 1** set | `apt_icao, snapshot_ts` |
 # MAGIC | `gold_demand_15m` | one row per 15-min bin per active day — **Model 2** series | `apt_icao, bin_start_ts` |
+# MAGIC | `gold_day_quality` | one row per touchdown day (≥ 20 touchdowns) — usable-day rule, `full` mode only | — (small) |
 # MAGIC | `gold_kpis` | one row | — |
 
 # COMMAND ----------
@@ -44,6 +45,8 @@
 
 # COMMAND ----------
 import datetime as dt
+
+from lib import dq
 
 try:
     dbutils.widgets.text("catalog", "skywatch")
@@ -519,6 +522,26 @@ LEFT JOIN counts c ON c.apt_icao = sp.apt_icao AND c.bin_start_ts = sp.bin_start
           f"{_d.select('bin_date').distinct().count()} days")
 
 # COMMAND ----------
+# MAGIC %md
+# MAGIC ## `gold_day_quality` — which days are usable for training (`full` mode only)
+# MAGIC Additive and informational: **nothing reads this table yet and no other table is filtered by it.**
+# MAGIC One row per touchdown day: training rows, touchdowns, confirmed touchdowns, `usable`, the reason
+# MAGIC when not, and the thresholds applied. The rule is `lib/dq.py` (`usable_day`: at least 16,500
+# MAGIC training rows and at least 95 % confirmed touchdowns); the counts use the same filters as
+# MAGIC `src/run_experiment.py`. Needs `gold_arrival_tracks`, so `serving` mode skips it.
+
+# COMMAND ----------
+if MODE == "full":
+    dq.day_quality_dataframe(spark, S, MIN_TOUCHDOWNS_FOR_ACTIVE_DAY).createOrReplaceTempView("_gold_day_quality_src")
+    spark.sql(f"""
+CREATE OR REPLACE TABLE {S}.gold_day_quality
+TBLPROPERTIES ({TBLPROPS}) AS
+SELECT * FROM _gold_day_quality_src
+""")
+    _q = spark.table(f"{S}.gold_day_quality")
+    print(f"  gold_day_quality: {_q.count()} days | {_q.where('usable').count()} usable")
+
+# COMMAND ----------
 # MAGIC %md ## `gold_kpis` — dashboard headline numbers (always rebuilt; one row)
 
 # COMMAND ----------
@@ -547,7 +570,7 @@ SELECT
 _tables = ["gold_tracks", "gold_congestion", "gold_holding", "gold_touchdowns",
            "gold_irregularities", "gold_kpis"]
 if MODE == "full":
-    _tables += ["gold_arrival_tracks", "gold_demand_15m"]
+    _tables += ["gold_arrival_tracks", "gold_demand_15m", "gold_day_quality"]
 for t in _tables:
     print(f"{t:20} {spark.table(f'{S}.{t}').count():>8} rows")
 display(spark.table(f"{S}.gold_kpis"))

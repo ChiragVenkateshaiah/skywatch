@@ -1,0 +1,27 @@
+# SkyWatch — one-off: create gold_day_quality WITHOUT the full gold rebuild (src/gold_day_quality_once.py, docs/DATA_SCALEUP_PLAN.md B6).
+# On demand, no schedule. `write=false` only prints; `write=true` does CREATE OR REPLACE TABLE skywatch.stream.gold_day_quality and nothing else.
+#   databricks bundle run skywatch_gold_day_quality -t dev            (print only)
+#   databricks bundle run skywatch_gold_day_quality -t dev --params write=true
+
+resources:
+  jobs:
+    skywatch_gold_day_quality:
+      name: skywatch-gold-day-quality
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+      tags:
+        project: skywatch
+        component: gold
+      parameters:
+        - name: write
+          default: "false"
+      tasks:
+        - task_key: day_quality
+          notebook_task:
+            notebook_path: ../src/gold_day_quality_once.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              min_touchdowns: "20"
+              write: "{{job.parameters.write}}"
+      queue:
+        enabled: true

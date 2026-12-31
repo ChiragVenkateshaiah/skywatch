@@ -162,3 +162,43 @@ runs in the background (resumable). Steps 1+ still wait for the rule-3 verdict o
     time drift, not only a data-volume effect.
   Conclusion: more days of the same kind help Model 1 a little at best. It does not justify more downloads
   or a 4-month hunt now. Next model work is uncertainty ranges and features (see roadmap order).
+
+### 2026-12-29 — Backlog B6: the gold build records the usable-day rule (`gold_day_quality`), NOT run
+- **Built (offline only).** `lib/dq.py` gains `day_quality_table()` (pure, pandas) and `day_quality_dataframe()`
+  (one `day_counts_sql` query, the rule in Python, back to Spark with an explicit schema).
+  `src/build_gold.py` writes `gold_day_quality` in `mode=full` with `CREATE OR REPLACE TABLE`, like the other
+  full-mode tables; `serving` mode skips it (it needs `gold_arrival_tracks`). One row per touchdown day with
+  at least 20 touchdowns (the same cut as `gold_demand_15m`): `day`, `training_rows`, `touchdowns`,
+  `confirmed_touchdowns`, `confirmed_share`, `usable`, `reasons` (null when usable), and the thresholds applied.
+  The thresholds are imported from `lib/dq.py`, not copied; the comparisons stay the integer ones in `usable_day()`.
+- **Additive.** No existing gold table or column changed, nothing reads the new table, and no model's
+  training set changed. `resources/skywatch.gold.job.yml` is unchanged (same notebook, same parameters).
+- **Tests.** `tests/test_dq.py` 17 -> 31 test cases (409 in the suite, ruff clean): boundaries (16,500 / 16,499 rows,
+  exactly 95 % / one under, both at once, 19/20 and 18/20), reasons, no touchdowns, impossible counts, empty
+  input, 2 local Spark tests of the SQL and the output schema (global temp views), and a wiring check of the notebook.
+  Mutation check, 22 breakages of `lib/dq.py` (each comparison and threshold, both SQL filters, the table
+  helper): 21 caught. One survived, "float compare" (`share < min_share` in place of the integer test); it is
+  equivalent at 95 % (no touchdown count up to 3,000 differs), so it is left. A truncating `int()` instead of
+  `round()` survived at first and now has a test (`min_share=0.57`).
+- **Not run.** No deploy, job run, SQL or App on the workspace. `databricks bundle validate -t dev`: OK.
+  The notebook cell itself (Delta `CREATE OR REPLACE`) has only been read, not executed.
+- **A first `mode=full` run would change:** one new small table, `skywatch.stream.gold_day_quality` (about 45 rows),
+  plus one extra small query (count over `gold_arrival_tracks`). Nothing else. Expected content, from the
+  2026-12-10 measurement: 44 days, 38 usable, 6 thin.
+- **Open question for the user.** Should training exclude thin days (join to `usable`)? Today the 6 thin
+  days are left out of the experiment arms by hand, but `gold_arrival_tracks` and any model that reads it
+  without a day list still include them. Not implemented; changing it would alter what models train on.
+
+### 2026-12-30: `gold_day_quality` created by a small one-off, without the full gold rebuild
+- **Why a one-off:** `build_gold.py mode=full` also rebuilds every gold table from all of history, including the model training tables (`CREATE OR REPLACE`),
+  so it is not "one new small table". The user chose the small one-off instead.
+- **Built:** `src/gold_day_quality_once.py` + job `skywatch_gold_day_quality` (on demand, `write=false` by default). It calls the tested
+  `lib.dq.day_quality_dataframe` on the existing `gold_arrival_tracks` and `gold_touchdowns` and, with `write=true`, does `CREATE OR REPLACE TABLE
+  skywatch.stream.gold_day_quality` and nothing else (same table properties as the gold build). 4 tests, 7 deliberate breakages all caught.
+- **Ran:** print-only 07:19 UTC, then `write=true` 07:20 UTC, both `SUCCESS`. **Read back from the table:** 44 days (2023-01-01 to 2026-12-01), **38 usable, 6 thin**,
+  the same split as the 2026-12-10 measurement. Thin days (all below 16,500 rows and about 54 to 62 % confirmed): 2025-09-01, 2025-11-01, 2026-01-01,
+  2026-03-01, 2026-05-01, 2026-06-01.
+- **Changed in the workspace:** one new table `skywatch.stream.gold_day_quality`; one new job; the bundle was deployed from this branch (workspace files now match it).
+  **No other gold table, model, alias or job was touched**, and nothing reads the new table yet.
+- **Still open (docs/THIN_DAY_EXCLUSION_PLAN.md):** the filter itself (decided: opt-in `day_filter`, default `all`, refuse on missing or stale) is not built; the
+  staleness rule, thresholds, held-out-day rule and approval of one filtered retrain are undecided.
