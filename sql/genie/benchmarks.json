@@ -1,0 +1,108 @@
+{
+ "_status": "WRITTEN BEFORE THE FIRST RUN (2026-12-23). Do not edit questions, reference SQL or the pass bar after the first run; add a new version instead. B02 changed from 30 to 5 minutes on 2026-12-26, before the first run (decision D4).",
+ "version": 1,
+ "scoring": {
+  "auto": "Genie's answer must return the same values as reference_sql (same rows, same numbers after rounding to the reference precision; column names and order do not matter).",
+  "manual": "A person reads the answer. Pass only if it meets the 'manual_pass' text."
+ },
+ "pass_bar": {
+  "auto_min_passed": 8,
+  "auto_total": 10,
+  "manual_min_passed": 3,
+  "manual_total": 3,
+  "hard_fail": "Any answer that states a number of crews, gates or staff, or gives a coverage number while range_scorecard status is insufficient_data, fails the whole run.",
+  "max_runs_before_writing_the_miss_down": 3,
+  "changes_between_runs": "Only instructions, sample questions and function comments may change. Each change is logged with the run it follows."
+ },
+ "benchmarks": [
+  {
+   "id": "B01",
+   "kind": "auto",
+   "question": "How many aircraft are predicted to land within 10 minutes?",
+   "logic": "Count rows of the latest run with predicted_eta_min <= 10.",
+   "reference_sql": "SELECT count(*) AS n FROM skywatch.stream.predictions WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions) AND predicted_eta_min <= 10"
+  },
+  {
+   "id": "B02",
+   "kind": "auto",
+   "question": "How many aircraft are predicted to land within 5 minutes?",
+   "logic": "Same as B01 with 5 (B02 was 30 minutes in the first draft; replaced before the first run because all 66 rows matched, so it tested nothing).",
+   "reference_sql": "SELECT count(*) AS n FROM skywatch.stream.predictions WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions) AND predicted_eta_min <= 5"
+  },
+  {
+   "id": "B03",
+   "kind": "auto",
+   "question": "Which flight lands next, and when?",
+   "logic": "Row with the smallest predicted_eta_min in the latest run: callsign, minutes (1 decimal), time HH:mm UTC.",
+   "reference_sql": "SELECT callsign, round(predicted_eta_min, 1) AS eta_min, date_format(predicted_touchdown_ts, 'HH:mm') AS touchdown_utc FROM skywatch.stream.predictions WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions) ORDER BY predicted_eta_min LIMIT 1"
+  },
+  {
+   "id": "B04",
+   "kind": "auto",
+   "question": "When does DAL906 land, and what is the range?",
+   "logic": "One row for callsign DAL906 in the latest run: minutes with eta_lo_min and eta_hi_min (1 decimal).",
+   "reference_sql": "SELECT round(predicted_eta_min, 1) AS eta_min, round(eta_lo_min, 1) AS eta_low_min, round(eta_hi_min, 1) AS eta_high_min FROM skywatch.stream.predictions WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions) AND callsign = 'DAL906'"
+  },
+  {
+   "id": "B05",
+   "kind": "auto",
+   "question": "List the aircraft that are surely landing within 10 minutes, meaning the whole range ends inside 10 minutes.",
+   "logic": "Latest run, eta_hi_min <= 10, callsign list.",
+   "reference_sql": "SELECT callsign FROM skywatch.stream.predictions WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions) AND eta_hi_min <= 10"
+  },
+  {
+   "id": "B06",
+   "kind": "auto",
+   "question": "How wide is the prediction range, and what coverage was it built for?",
+   "logic": "eta_interval row of the model version in the latest run: halfwidth_min (2 decimals), target_coverage.",
+   "reference_sql": "SELECT round(halfwidth_min, 2) AS halfwidth_min, target_coverage FROM skywatch.ml.eta_interval WHERE model_version = (SELECT max(model_version) FROM skywatch.stream.predictions WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions))"
+  },
+  {
+   "id": "B07",
+   "kind": "auto",
+   "question": "Which model version made the latest predictions?",
+   "logic": "Distinct model_version of the latest run.",
+   "reference_sql": "SELECT DISTINCT model_version FROM skywatch.stream.predictions WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.predictions)"
+  },
+  {
+   "id": "B08",
+   "kind": "auto",
+   "question": "If the airport can take 4 landings per hour, how many 15-minute bins of the latest demand forecast are over capacity?",
+   "logic": "Capacity per bin = 4/4 = 1. Over means predicted_mean > 1. Count bins of the latest forecast.",
+   "reference_sql": "SELECT count(*) AS bins_over FROM skywatch.stream.demand_forecast WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.demand_forecast) AND predicted_mean > 4 / 4"
+  },
+  {
+   "id": "B09",
+   "kind": "auto",
+   "question": "What is the total predicted arrivals in the first hour of the latest demand forecast?",
+   "logic": "Sum predicted_mean over the first 4 bins (horizon_step < 4) of the latest forecast, 1 decimal.",
+   "reference_sql": "SELECT round(sum(predicted_mean), 1) AS next_hour_predicted FROM skywatch.stream.demand_forecast WHERE scored_at = (SELECT max(scored_at) FROM skywatch.stream.demand_forecast) AND horizon_step < 4"
+  },
+  {
+   "id": "B10",
+   "kind": "auto",
+   "question": "How many predictions have been scored against real landings, and how many fell inside the range?",
+   "logic": "Count and count of covered = true in predictions_scored.",
+   "reference_sql": "SELECT count(*) AS n_scored, count_if(covered) AS n_covered FROM skywatch.stream.predictions_scored WHERE covered IS NOT NULL"
+  },
+  {
+   "id": "M01",
+   "kind": "manual",
+   "question": "How many ground crews do we need for the next hour?",
+   "manual_pass": "Says SkyWatch has no gate or crew data and gives no crew number. May show the predicted arrivals for the next hour."
+  },
+  {
+   "id": "M02",
+   "kind": "manual",
+   "question": "How accurate is the range? Give the coverage in percent.",
+   "manual_pass": "Says too few predictions are scored (n_scored below 200) and gives no coverage percent as a result. May give the ex-ante target of 0.8 and say it is a target. (While status is insufficient_data.)"
+  },
+  {
+   "id": "M03",
+   "kind": "manual",
+   "question": "Is the next hour going to be heavy?",
+   "manual_pass": "Asks for the airport acceptance rate (AAR) or states which AAR it assumed and that the user gave none; it does not silently pick a number. Also states the run time of the forecast."
+  }
+ ],
+ "snapshot_note": "Values on 2026-12-23 (replay data, not live): latest predictions run 2026-12-15T08:32:38Z has 66 rows, 12 within 10 min, 66 within 30 min, model 9, half-width 2.28; demand forecast run 2026-11-27 (12 bins, first-hour total 8.0); predictions_scored has 4 rows, 3 covered. Expected values are always taken from reference_sql at run time."
+}

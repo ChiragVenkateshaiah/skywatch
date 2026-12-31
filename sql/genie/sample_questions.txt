@@ -1,0 +1,10 @@
+Who lands in the next 20 minutes?
+How many aircraft will land within 30 minutes, and how sure is that?
+When does DAL906 land, and what is the range?
+Which flight lands next?
+Is the next hour going to be heavy if the airport can take 60 landings per hour?
+Which 15-minute bins are over capacity at 8 landings per hour?
+How wide is the prediction range, and how was it set?
+How often was the real landing time inside the range?
+How old is the latest prediction run?
+Which model version made the latest predictions?
