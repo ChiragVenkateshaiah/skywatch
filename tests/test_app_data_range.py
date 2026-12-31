@@ -67,6 +67,7 @@ def test_other_failures_are_raised_not_retried(data, monkeypatch):
 def test_dashboard_tooltip_and_caption_use_the_shared_formatter():
     """dashboard.py is a Streamlit page and cannot run here; pin that it uses range_text (a copy of src/lib)."""
     text = (APP_DATA.parent / "dashboard.py").read_text()
-    assert "from lib import range_text" in text
+    import re
+    assert re.search(r"^from lib import .*\brange_text\b", text, re.M)
     assert 'range_text.eta_text(r["predicted_eta_min"], r["eta_lo_min"], r["eta_hi_min"])' in text
     assert "range_text.CAPTION" in text and 'md["eta_lo_min"].notna().any()' in text   # caption only when a range exists

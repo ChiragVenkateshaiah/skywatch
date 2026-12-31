@@ -25,7 +25,7 @@ import pydeck as pdk
 import streamlit as st
 
 import data
-from lib import range_text
+from lib import app_view, range_text
 from pagefix import align_page_hash
 
 APT_ICAO = os.environ.get("SKYWATCH_APT_ICAO", "KATL")
@@ -114,23 +114,48 @@ if not flags.empty and pred_as_of is not None and flags["scored_at"].max() < pre
 
 # ---------------------------------------------------------------------------- header
 left, mid, right = st.columns([0.52, 0.33, 0.15])
-left.title(f"✈️ {APT_ICAO} Arrival Manager")
+left.header(f"✈️ {APT_ICAO} Arrival Manager")
 with mid:
     st.write("")
     if pred_as_of is None or pd.isna(pred_as_of):
         st.markdown("🔴 **No live data yet**")
     else:
         age_min = (now - pred_as_of.to_pydatetime()).total_seconds() / 60
-        dot = "🟢" if age_min <= 20 else ("🟡" if age_min <= 120 else "🔴")
-        st.markdown(f"{dot} **Data as of {pred_as_of:%H:%M} UTC** · {_span(age_min)} old")
-        if age_min > 120:
-            st.caption("Not a picture of now — refresh it from the chat page sidebar.")
+        st.markdown(f"{app_view.freshness(age_min)['dot']} **Data as of {pred_as_of:%H:%M} UTC** · {_span(age_min)} old")
 with right:
     st.write("")
     align_page_hash("dashboard")   # again, right before the widget (pagefix.py)
-    if st.button("↻ Refresh", use_container_width=True):
+    if st.button("↻ Reload", use_container_width=True,
+                 help="Reloads the latest stored picture. New data needs a refresh run: Get SkyWatch ready, in the chat page sidebar."):
         st.cache_data.clear()
         st.rerun()
+
+# a stored (stale) picture is said out loud, above everything else on the page
+_age = None if pred_as_of is None or pd.isna(pred_as_of) else (now - pred_as_of.to_pydatetime()).total_seconds() / 60
+_state = app_view.freshness(_age)["state"]
+_banner = app_view.banner(_state, None if _age is None else f"{pred_as_of:%H:%M}", None if _age is None else _span(_age))
+if _banner:
+    st.warning(_banner, icon="⏳")
+
+
+# ------------------------------------------------------------------------- ask SkyWatch (top)
+# the next aircraft to land is always in Model 1's set, so explain_eta can answer for it
+subject = preds.sort_values("predicted_eta_min").iloc[0]["callsign"] if not preds.empty else None
+questions = ["Which aircraft land next, and when?",
+             f"Why does the model predict that {subject} lands when it does?" if subject
+             else "How does Model 1 predict landing times?",
+             "Will arrivals exceed capacity in the next three hours?"]
+align_page_hash("dashboard")   # right before the widget (pagefix.py): a text input here would otherwise lose its value on the first run
+with st.form("ask_top", clear_on_submit=True, border=False):
+    c_in, c_go = st.columns([0.84, 0.16])
+    typed = c_in.text_input("Ask SkyWatch", placeholder="Ask about KATL arrivals or the models, for example: Will arrivals exceed capacity?",
+                            label_visibility="collapsed")
+    sent = c_go.form_submit_button("💬 Ask", use_container_width=True)
+if sent and typed.strip():
+    ask(typed.strip())
+for col, q in zip(st.columns(3), questions):
+    if col.button(q, use_container_width=True, key=f"top_{q}"):
+        ask(q)
 
 
 # ------------------------------------------------------------------------------ KPIs
@@ -145,14 +170,16 @@ n_kind = flags["kind"].value_counts().to_dict() if not flags.empty else {}
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Inbound now", "—" if preds.empty else f"{len(preds)}")
 k2.metric("Predicted next 3 h", "—" if pd.isna(next3h) else f"{next3h:.0f}",
-          delta=None if pd.isna(capacity_3h) else f"capacity {capacity_3h:.0f}", delta_color="off",
           help="Model 2's predicted arrivals over the next 3 hours, against the AAR over the same time.")
+if not pd.isna(capacity_3h):
+    k2.caption(f"capacity {capacity_3h:.0f}")       # a caption, not a delta: a delta draws an up arrow that reads as "it went up"
 k3.metric("Peak 15-min headroom", "—" if pd.isna(headroom) else f"{headroom:+.1f}",
-          delta=None if peak_i is None else f"at {fc['bin_start_ts'].iloc[peak_i]:%H:%M} UTC", delta_color="off",
           help=f"AAR per 15 min ({AAR_PER_BIN:.1f}) minus the busiest predicted bin. Negative = over capacity.")
+if peak_i is not None:
+    k3.caption(f"at {fc['bin_start_ts'].iloc[peak_i]:%H:%M} UTC")
 k4.metric("Alerts", str(sum(n_kind.values())),
-          delta=" · ".join(f"{n} {k.replace('_', '-')}" for k, n in n_kind.items()) or "none", delta_color="off",
           help="Model 3 rules: emergency squawk, go-around, holding pattern — in the current Model 1 picture.")
+k4.caption(" · ".join(f"{n} {k.replace('_', '-')}" for k, n in n_kind.items()) or "none")
 
 if not flags.empty:
     st.markdown("**Alerts:** " + " · ".join(
@@ -171,6 +198,8 @@ with st.container(border=True):
         st.markdown(b["briefing"])
         who = "written by an LLM, checked against the data" if b["source"] == "llm" else "template (the LLM text failed its check)"
         st.caption(f"{who} · {_ago(b['generated_at'], now)}")
+        if app_view.briefing_note(_state):
+            st.caption("⏳ " + app_view.briefing_note(_state))
 
 
 # ---------------------------------------------------------------------- map + demand
@@ -205,6 +234,8 @@ with col_map:
                    + ") · rings = alerts · black dot = " + APT_ICAO)
         if md["eta_lo_min"].notna().any():
             st.caption(range_text.CAPTION)
+        with st.expander("Show arrivals as a table (range readable without hovering)"):
+            st.dataframe(app_view.arrivals_table(preds), hide_index=True, use_container_width=True)
 
 with col_chart:
     st.markdown("**Arrival demand — next 3 hours**")
@@ -220,17 +251,15 @@ with col_chart:
         st.caption("Line = predicted · band = likely range · red dashed = capacity (AAR per 15 min)")
 
 
-# --------------------------------------------------------------------- ask SkyWatch
-st.markdown("**💬 Ask SkyWatch** — everything else is a question away")
-# the next aircraft to land is always in Model 1's set, so explain_eta can answer for it
-subject = preds.sort_values("predicted_eta_min").iloc[0]["callsign"] if not preds.empty else None
-questions = ["Which aircraft land next, and when?",
-             f"Why does the model predict that {subject} lands when it does?" if subject
-             else "How does Model 1 predict landing times?",
-             "Will arrivals exceed capacity in the next three hours?"]
-for col, q in zip(st.columns(3), questions):
-    if col.button(q, use_container_width=True):
-        ask(q)
+# ------------------------------------------------------------------------------ model health
+with st.expander("Model health: is the prediction range still right?"):
+    _health = data.latest_health()
+    if _health is None:
+        st.caption("The range checks are not readable by this App yet (it needs SELECT on the model_health table).")
+    else:
+        for line in app_view.health_lines(_health):
+            st.caption({"ok": "✅ ", "warn": "⚠️ ", "unknown": "ℹ️ "}[line["level"]] + line["text"])
+    st.caption("The overload warning (M3) is built and tested but not switched on, so no warning state is shown here.")
 
 st.caption(f"Data: adsb.lol (ODbL) · {APT_ICAO} · Model 1 `eta_touchdown@champion`, Model 2 "
            f"`demand_forecast@champion`, Model 3 rules · all times UTC")

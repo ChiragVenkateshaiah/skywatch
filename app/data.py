@@ -156,3 +156,15 @@ def latest_briefing(apt_icao: str) -> pd.DataFrame:
         LIMIT 1
         """
     )
+
+
+def latest_health() -> list[dict] | None:
+    """Latest overall range-check rows from `<catalog>.ml.model_health`. None when the table cannot be read (the App's service principal may
+    not have SELECT on it yet): the dashboard then says so instead of failing."""
+    try:
+        df = query(f"SELECT checked_at, check_type, metric_name, value, severity, detail FROM {CATALOG}.ml.model_health "
+                   "WHERE check_type IN ('coverage', 'coverage_replay') AND metric_name = 'coverage' "
+                   "ORDER BY checked_at DESC LIMIT 6")
+    except Exception:  # noqa: BLE001 - permission or missing table: show 'not readable', never crash the page
+        return None
+    return df.astype(object).where(df.notna(), None).to_dict("records")
