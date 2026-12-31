@@ -51,3 +51,7 @@ Everything is source files plus one new job. To go back: check out the previous 
 1. Run step 2 (ledger #5) or skip the model-card table for now?
 2. Run the grants yourself in the SQL editor, or let me try (needs your go-ahead; I do not know if my access allows it)?
 3. When: the deploy restarts the App and starts its 24-hour clock, so pick a time close to when it is needed.
+
+## Progress log
+- **2026-12-31, steps 0 and 1 done** (approved by the user). `deploy/app-redesign` pushed (`856cf42`, the three-branch merge plus the plan). `bundle deploy -t dev`: 208 files uploaded, 1 deleted; **1 job created (`skywatch-publish-model-card`), 0 changed, 0 deleted, 30 unchanged**; a plan afterwards shows 0 differences. No job was run (ledger still 4 of 10), the App is still **stopped** (the source is uploaded but the new pages are not live until step 4), no grants changed.
+- Next: step 2 (model-card job, ledger #5) and step 3 (grants): waiting for the user's answers to the three decisions above.
