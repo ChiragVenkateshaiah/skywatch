@@ -1,0 +1,27 @@
+# SkyWatch — publish the model card (src/publish_model_card.py, docs/APP_REDESIGN_PLAN.md stage 2).
+# On demand, no schedule. `write=false` only prints; `write=true` replaces skywatch.ml.model_card (one row per alias).
+#   databricks bundle run skywatch_publish_model_card -t dev            (print only)
+#   databricks bundle run skywatch_publish_model_card -t dev --params write=true
+
+resources:
+  jobs:
+    skywatch_publish_model_card:
+      name: skywatch-publish-model-card
+      max_concurrent_runs: 1
+      timeout_seconds: 1800
+      tags:
+        project: skywatch
+        component: ml
+      parameters:
+        - name: write
+          default: "false"
+      tasks:
+        - task_key: publish
+          notebook_task:
+            notebook_path: ../src/publish_model_card.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              model_name: ${var.catalog}.ml.eta_touchdown
+              write: "{{job.parameters.write}}"
+      queue:
+        enabled: true

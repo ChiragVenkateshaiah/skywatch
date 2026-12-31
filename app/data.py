@@ -93,7 +93,7 @@ def latest_predictions() -> pd.DataFrame:
     with lat/lon (for the map) and the full feature vector (for click-to-predict)."""
     def sql(range_cols: str) -> str:
         cols = ("callsign, ac_type, icao, lat, lon, "
-                "predicted_eta_min, predicted_touchdown_ts, snapshot_ts, scored_at, "
+                "predicted_eta_min, predicted_touchdown_ts, snapshot_ts, scored_at, model_version, "
                 + range_cols + ", ".join(ETA_FEATURES))
         return f"""
         SELECT {cols}
@@ -156,3 +156,43 @@ def latest_briefing(apt_icao: str) -> pd.DataFrame:
         LIMIT 1
         """
     )
+
+
+def latest_health() -> list[dict] | None:
+    """Latest overall range-check rows from `<catalog>.ml.model_health`. None when the table cannot be read (the App's service principal may
+    not have SELECT on it yet): the dashboard then says so instead of failing."""
+    try:
+        df = query(f"SELECT checked_at, check_type, metric_name, value, severity, detail FROM {CATALOG}.ml.model_health "
+                   "WHERE check_type IN ('coverage', 'coverage_replay') AND metric_name = 'coverage' "
+                   "ORDER BY checked_at DESC LIMIT 6")
+    except Exception:  # noqa: BLE001 - permission or missing table: show 'not readable', never crash the page
+        return None
+    return df.astype(object).where(df.notna(), None).to_dict("records")
+
+
+def _read_or_none(sql: str) -> list[dict] | None:
+    """Rows of an optional ML table as dicts; None when it cannot be read (no SELECT yet, or not created): the page then says 'not readable'."""
+    try:
+        df = query(sql)
+    except Exception:  # noqa: BLE001 - permission or missing table: never crash the page
+        return None
+    return df.astype(object).where(df.notna(), None).to_dict("records")
+
+
+def model_card_rows() -> list[dict] | None:
+    return _read_or_none(f"SELECT * FROM {CATALOG}.ml.model_card")
+
+
+def promotion_history() -> list[dict] | None:
+    return _read_or_none(f"SELECT audited_at, challenger_version, champion_version_before, gate_verdict, applied, reasons "
+                         f"FROM {CATALOG}.ml.promotion_audit ORDER BY audited_at DESC LIMIT 20")
+
+
+def range_widths() -> list[dict] | None:
+    return _read_or_none(f"SELECT model_version, halfwidth_min, target_coverage, check_coverage, check_days, source, created_at "
+                         f"FROM {CATALOG}.ml.eta_interval ORDER BY model_version DESC")
+
+
+def coverage_history() -> list[dict] | None:
+    return _read_or_none(f"SELECT checked_at, check_type, value, severity, detail FROM {CATALOG}.ml.model_health "
+                         "WHERE metric_name = 'coverage' ORDER BY checked_at DESC LIMIT 12")

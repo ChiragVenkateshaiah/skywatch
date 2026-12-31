@@ -1,0 +1,9 @@
+# SkyWatch App theme (docs/APP_UX_PLAN.md, Tier 1). Read by Streamlit from the app folder. Local colours only: no web font, no image, no URL.
+# The accent also lives in app/style.py (ACCENT) for the charts; tests/test_app_theme.py keeps the two equal and checks contrast.
+[theme]
+base = "light"
+primaryColor = "#1559C7"
+backgroundColor = "#F6F8FB"
+secondaryBackgroundColor = "#E8EEF6"
+textColor = "#14213D"
+font = "sans serif"
