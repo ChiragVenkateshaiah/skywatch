@@ -89,3 +89,9 @@ Steps 2 and 3 are 2 runs; with step 4 that is up to 5 of the 7 remaining in the 
 - **Not captured:** the per-day and by-year out-of-fold coverage, `n_errors` and the out-of-fold MAE were displayed in the notebook but the API keeps only the exit line. The notebook should put a compact summary in the exit line (a small
   change, then a redeploy) so the write run reports the spread. Nothing has been written to `eta_interval`; v14 is not promoted; `@champion` is still v9.
 
+
+### 2026-12-31: v14 width WRITTEN (user approved; ledger run 8)
+- `skywatch_calibrate_crossfit` with `write=true` (run 857919287284839, `SUCCESS` in 7.2 min): **half-width 2.009 min, check coverage 85.3 % on 2026-09-01, accepted, written**. Read back from `skywatch.ml.eta_interval`: v14 = 2.0093 min, target 0.8, check 0.8529, source `crossfit_calibration`.
+- Same numbers as the earlier print-only run (2.009 min, 85.3 %), so the cross-fit is reproducible.
+- **Not changed:** aliases (champion still v9, challenger v14), predictions, the App. The promotion guard (`require_range_for_apply`) is now satisfied for v14, which only means a promotion is no longer blocked, not that it is approved.
+- **Still open (acceptance step C):** verify v14's range on new unseen days as data arrives; today's check is a single day (2026-09-01).
