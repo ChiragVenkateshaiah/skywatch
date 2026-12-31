@@ -11,6 +11,7 @@ not inline in each notebook, so the two models can't drift into two different sc
 from __future__ import annotations
 
 import datetime as _dt
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -86,3 +87,25 @@ def audit_row(
         "applied": bool(applied),
         "reasons": " | ".join(gate.reasons),
     }
+
+
+class NoRangeError(RuntimeError):
+    """Promotion refused: the challenger's version has no stored range width (docs/RANGE_WIDTH_PLAN.md section 4)."""
+
+
+def require_range_for_apply(interval_rows: list[dict], challenger_version, apply: bool, allow_no_range: bool) -> str:
+    """The promotion guard. With `apply` false nothing is checked. With `apply` true the challenger's exact version
+    must have a row with a positive finite half-width in `eta_interval`, or `allow_no_range` must be set on purpose
+    (then the range disappears until a width exists). Raises NoRangeError; otherwise returns a line to print."""
+    if not apply:
+        return "dry run: range guard not applied"
+    v = int(challenger_version)
+    ok = any(int(r["model_version"]) == v and r.get("halfwidth_min") is not None
+             and math.isfinite(float(r["halfwidth_min"])) and float(r["halfwidth_min"]) > 0 for r in interval_rows)
+    if ok:
+        return f"range guard: eta_interval has a row for version {v}"
+    if allow_no_range:
+        return (f"range guard OVERRIDDEN (allow_no_range=true): version {v} has no width, so there will be no range "
+                "in the App or the briefing until one is written")
+    raise NoRangeError(f"refusing to promote: eta_interval has no usable row for version {v}. Run calibrate_crossfit "
+                       "(or calibrate_interval) first, or set allow_no_range=true to promote without a range")

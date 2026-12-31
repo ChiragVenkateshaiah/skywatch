@@ -334,3 +334,37 @@ new commit (no history rewritten) and is kept on branch `parked/chat-range-part-
 the smoothing work were cut from this one, and a merge to `main` would have put the parked prompt where the next App deploy from `main` could ship it. This branch now
 has the shipped chat prompt `chat-v2.2.3` and the 44-item golden set. To retry later: cherry-pick or merge the parked branch after the `doc-05` / `doc-06` fix has its own gate.
 
+
+### 2026-12-30: range width for a retrained model, step 1 BUILT OFFLINE on `feat/range-width` (nothing run)
+Spec: `docs/RANGE_WIDTH_PLAN.md` (branch `docs/next-phases-plan`) sections 3, 4, 5, 8; the design and the acceptance rule are frozen by the user.
+**Built (all tests first, 385 -> 425 tests, ruff clean, `databricks bundle validate -t dev` = Validation OK):**
+- `lib/range_ship.py`: `crossfit_width` (injected fit and predict; width = `halfwidth` of pooled out-of-fold absolute errors, 5 year-stratified `day_folds`, seed 42,
+  errors on usable days only, every fold trains on all other days except the test day, check = the FINAL model on the test day), `accept_width` (integer comparison,
+  70 % floor), `check_day_quality` (refuses an empty or stale `gold_day_quality`, or a test day that is not usable). 21 tests.
+- `src/calibrate_crossfit.py` + `resources/skywatch.calibratecrossfit.job.yml` (on demand, no schedule, `write` default false): prints width, per-day and by-year coverage,
+  check coverage and verdict; writes ONE `eta_interval` row (`source = crossfit_calibration`) only if `write=true` AND accepted AND the version has no row. 8 wiring tests.
+- `lib/promotion.py` `require_range_for_apply` + `src/promote_eta.py` (new widget `allow_no_range`, bundle variable `eta_allow_no_range`, default "false"): `apply=true` refuses
+  (`NoRangeError`, before any tag, alias or audit write) without a row with a usable width for the challenger's exact version; dry runs skip it. The retrain job stays `apply: "false"`. 9 tests.
+- `train_eta.py`: comment only (the markdown said everything BEFORE the test day trains; the code trains on every day except the test day). Own commit, 3 tests; only `# MAGIC` lines changed.
+
+**Mutation checks (about 70 breakages tried; survivors listed):** lib 27 mutations (test day in training or pool, held rows in training, thin days dropped from training or added to the errors,
+fold skipped or duplicated, median / np.quantile / last-fold width, check by a fold model, fold seed ignored or changed, frozen constants changed, inclusive edges, by-year grouping, accept `>`,
+rounded percent, floor ignored, quality guard variants): all killed except (a) **accept as float ratio `n_covered / n >= 0.7`: equivalent**, no (n_covered, n) up to n = 3000 differs from the integer rule;
+(b) two that first survived (last-fold width on a lucky tie; accept with no rows) were fixed by more tests, then killed. Notebook and job 16: all killed (one survivor, a day filter, fixed by a narrower test slice).
+Promotion guard 16: all killed (one, NaN width, fixed by adding an infinity case). train_eta text 4: all killed.
+
+**NOT run:** nothing on the workspace (no deploy, job, SQL, warehouse or App). `calibrate_crossfit` has never executed: its Spark/MLflow code is covered only by wiring tests and review.
+**What steps 2 and 3 of the plan would change in the workspace (each needs its own go-ahead and a ledger slot):**
+- Step 2 (`write=false`): one job run, no change to any table (5 LightGBM fits and one scoring; prints the numbers and the verdict).
+- Step 3 (`write=true`, only if accepted): one job run that appends ONE row to `skywatch.ml.eta_interval` for the challenger's version. Needs a deploy of this branch first (the new job and the promote widget).
+**Open points for review:** `gold_day_quality` is not built on this branch, so `check_day_quality` assumes columns `day`, `training_rows` and `usable` (or `status = 'USABLE'`); a different schema fails closed (refusal), not open.
+`calibrate_crossfit` also refuses to write when `folds` is not the frozen 5 (an exploration is print-only), and when the test day is not a usable day.
+
+### 2026-12-30: review of the range-width build (lane R) found and fixed one defect
+- **Defect found by a read-only comparison on the real tables:** the notebook's staleness check compared every day of the training frame with `gold_day_quality`, but the frame has
+  **91 days** and the table **44**: the other 47 are month-end spill-over days (15 to 34 training rows, fewer than 20 touchdowns) that the table leaves out by design. As built it would have
+  called the table "stale for 47 days" and refused on every run. The 44 shared days matched exactly (0 count mismatches).
+- **Fix (reviewer, on this branch):** `check_day_quality` now takes a fresh recount with the table's own cut (`dq.day_counts_sql(schema, 20)`) and compares the table with that recount; the frame must match
+  the recount on every counted day; spill-over days train every fold and are never usable or held out. 4 tests changed or added, mutation checks on every condition of the guard (11 breakages: 10 caught
+  at once, 1 survived, a frame with more rows than the recount, and now has a test). Suite 426 tests, `ruff` clean, `bundle validate -t dev` OK.
+- **Still not run:** nothing in this plan has touched the workspace. The first run (print-only) needs a go-ahead and a ledger slot.

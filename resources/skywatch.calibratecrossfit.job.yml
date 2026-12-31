@@ -1,0 +1,32 @@
+# SkyWatch — cross-fitted range width for a retrained model (src/calibrate_crossfit.py, docs/RANGE_WIDTH_PLAN.md).
+# On demand, no schedule. `write=false` only prints; `write=true` appends one row to skywatch.ml.eta_interval,
+# and only if the check-day coverage is at least 70 % and the model version has no row yet.
+#   databricks bundle run skywatch_calibrate_crossfit -t dev            (print only)
+#   databricks bundle run skywatch_calibrate_crossfit -t dev --params write=true
+
+resources:
+  jobs:
+    skywatch_calibrate_crossfit:
+      name: skywatch-calibrate-crossfit
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      tags:
+        project: skywatch
+        component: ml
+      parameters:
+        - name: write
+          default: "false"
+      tasks:
+        - task_key: calibrate
+          notebook_task:
+            notebook_path: ../src/calibrate_crossfit.py
+            base_parameters:
+              stream_schema: ${var.catalog}.${var.stream_schema}
+              model_name: ${var.catalog}.ml.eta_touchdown
+              model_alias: challenger
+              test_date: ${var.eta_test_date}
+              folds: "5"
+              seed: "1"
+              write: "{{job.parameters.write}}"
+      queue:
+        enabled: true
