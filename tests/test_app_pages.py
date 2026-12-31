@@ -159,3 +159,24 @@ def test_the_predictions_query_returns_the_model_version_the_header_and_performa
     sql = d[d.index("def latest_predictions"):d.index("def latest_demand_forecast")] if "def latest_demand_forecast" in d else d
     assert "scored_at, model_version," in sql
     assert "preds['model_version']" in COMMON and 'ctx["preds"]["model_version"]' in PAGES["performance"]
+
+
+# ------------------------------------------------------------------------------------------------------------ chat
+CHAT = (APP / "chat.py").read_text()
+
+
+def test_chat_shows_source_chips_history_and_export_and_keeps_feedback():
+    assert "app_view.chips_html(app_view.source_chips(t.calls))" in CHAT
+    assert "app_view.start_new(" in CHAT and "app_view.open_past(" in CHAT and 'key=f"past_{i}"' in CHAT
+    assert 'st.download_button("Export this conversation"' in CHAT and 'mime="text/markdown"' in CHAT and "disabled=not _all" in CHAT
+    assert 'st.feedback("thumbs"' in CHAT and "save_feedback" in CHAT
+
+
+def test_chat_history_is_session_only_and_says_so_and_adds_no_new_writes():
+    assert "(not saved across sessions)" in CHAT and "History lasts for this visit only" in CHAT
+    assert CHAT.count("data.execute(") == 2                      # still only the audit insert and the feedback update
+
+
+def test_chat_keeps_the_page_hash_alignment_and_the_pending_question_path():
+    assert CHAT.count('align_page_hash("chat")') >= 2 and 'st.session_state.pop("pending_question", None)' in CHAT
+    assert 'st.title("' not in CHAT and "app_view.header_html(" in CHAT

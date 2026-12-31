@@ -35,6 +35,7 @@ h1, h2, h3 {{ letter-spacing: -0.01em; }}
 .sw-chip-bad {{ background: #FDE8E8; color: {BAD_TEXT}; border-color: #F3BFBF; }}
 .sw-chip-info {{ background: #E3EEFF; color: #0E4399; border-color: #BFD5F7; }}
 .sw-chip-neutral {{ background: #EEF2F7; color: {MUTED}; border-color: {BORDER}; }}
+.sw-chips-tight {{ margin: 2px 0 6px; }}
 .sw-section {{ margin: 20px 0 8px; }}
 .sw-section-title {{ font-size: 1.05rem; font-weight: 650; color: #14213D; }}
 .sw-section-sub {{ color: {MUTED}; font-size: 0.85rem; }}

@@ -8,7 +8,7 @@ chat upgrades: **conversation history, citations as chips, feedback and export**
 |---|---|---|
 | **1** | Shared header with status chips, the stored-picture banner, "what to watch", and three manager pages: **Overview**, **Arrivals**, **Forecast and capacity** (a what-if AAR, per-bin risk, the quantile band against capacity) | **Built, tested, viewed locally** |
 | 2 | **Model performance** page: model card (version, test MAE against the baseline), promotion history, range widths and coverage (replay labelled) | **Built, tested, viewed locally; the model-card job NOT run, table not created** |
-| 3 | **Chat**: conversation history, citations and tool calls as chips, feedback and export | Not started |
+| 3 | **Chat**: conversation history (this visit), source chips, transcript export, feedback kept | **Built, tested, viewed locally with seeded turns; no real question asked** |
 
 ## Stage 1: what changed
 - **Navigation** (`app/app.py`): sections Manager (Overview, Arrivals, Forecast and capacity) and Assistant (Chat with SkyWatch). `dashboard.py` became `overview.py`; no stale copy remains.
@@ -43,3 +43,13 @@ chat upgrades: **conversation history, citations as chips, feedback and export**
 - **Bug found by looking:** the predictions query never selected `model_version`, so the header chip and the live-version check were silently empty on every page. Fixed and pinned.
 - **Tests:** 460 pass, `ruff` clean; 13 mutation checks on the new helpers, 11 caught, 1 survivor (range-table order) fixed, 1 equivalent.
 - **Unverified:** a direct deep link to `/performance` on a cold-started local server showed a "Page not found" dialog once, while clicking through the sidebar did not. It may be a cold-start quirk of Streamlit 1.38; check on the first deploy. The deployed App also needs `SELECT` on `model_card`, `promotion_audit`, `eta_interval` and `model_health`.
+
+## Stage 3 result (2026-12-31)
+- **Source chips** under every answer: one per tool or source used (live snapshot, Genie, docs, model explanation, data tool); a failed call shows as a red "Failed" chip even if the same tool worked earlier.
+- **Conversation history:** "New conversation" archives the current one; earlier ones are listed in the sidebar and reopen without losing the current one (up to 12). **For this visit only**, and the sidebar says so. Saving history across visits needs a conversation id and the user identity on each `chat_audit` row (a schema change): **not done, a separate decision**.
+- **Export:** a Markdown transcript (questions, answers, sources, data age, checked or not). It contains no turn ids and no endpoint names.
+- **Feedback:** the existing 👍/👎 to the audit log is unchanged; no new workspace writes (a test pins that `chat.py` still has exactly two writes).
+- **Header:** the chat page now uses the same header and chip style as the other pages.
+- **Tests:** 477 pass, `ruff` clean; 12 mutation checks on the new helpers, all caught.
+- **Seen locally:** the page rendered with two hand-made turns (one checked, one fallback with a failed tool) and one past conversation. **Not seen:** a real answer (that calls the model endpoint and the warehouse, so it needs a go-ahead), the export file opened, history swapping by click, and the deployed App.
+- **Look-and-feel slip caught while checking:** my first render looked unstyled only because my test harness skipped the entry point that applies the stylesheet; the real App applies it in `app.py`.

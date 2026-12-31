@@ -28,7 +28,7 @@ import model as m1
 from pagefix import align_page_hash
 from concurrent.futures import ThreadPoolExecutor
 
-from lib import docs_index, tracing
+from lib import app_view, docs_index, tracing
 from lib.chat import (
     APP_TOOLS, PROMPT_VERSION, SNAPSHOT, ToolCall, compact, data_as_of, genie_ask, run_turn, uc_call_sql,
     uc_tool_specs,
@@ -261,6 +261,9 @@ def render(entry: dict) -> None:
         parts = [badge, _age(entry["as_of"]) if states_data else "", f"{entry['total_seconds']:.1f} s",
                  entry["endpoint"] if entry["endpoint"] != CHAT_ENDPOINT else ""]
         st.caption(" · ".join(p for p in parts if p))
+        chips = app_view.chips_html(app_view.source_chips(t.calls))
+        if chips:
+            st.markdown(chips, unsafe_allow_html=True)    # which tools and sources this answer used, readable without opening the expander
         with st.expander("How I answered"):
             if not t.calls:
                 st.write("No tool was needed.")
@@ -296,13 +299,27 @@ def render(entry: dict) -> None:
 # --------------------------------------------------------------------------------- page
 st.session_state.setdefault("session_id", uuid.uuid4().hex[:12])
 st.session_state.setdefault("chat", [])
+st.session_state.setdefault("past_chats", [])   # earlier conversations of this App session (not saved across sessions)
 
 with st.sidebar:
     st.subheader("Chat with SkyWatch")
     st.caption(f"Model: `{CHAT_ENDPOINT}` (fallback `{FALLBACK_ENDPOINT}`) · prompt {PROMPT_VERSION}")
     if st.button("New conversation", use_container_width=True):
-        st.session_state["chat"] = []
+        st.session_state["past_chats"], st.session_state["chat"] = app_view.start_new(st.session_state["past_chats"], st.session_state["chat"])
         st.rerun()
+    if st.session_state["past_chats"]:
+        st.caption("Earlier in this session")
+        for i, p in enumerate(st.session_state["past_chats"]):
+            if st.button(f"↩ {p['title']}", key=f"past_{i}", use_container_width=True, help=f"{len(p['chat'])} question(s). Opens it; the current one is kept."):
+                st.session_state["past_chats"], st.session_state["chat"] = app_view.open_past(
+                    st.session_state["past_chats"], st.session_state["chat"], i)
+                st.rerun()
+        st.caption("History lasts for this visit only; every question is also logged for audit.")
+    _now = dt.datetime.now(dt.timezone.utc)
+    _all = st.session_state["chat"]
+    st.download_button("Export this conversation", app_view.transcript_md(_all, APT_ICAO, f"{_now:%Y-%m-%d %H:%M}").encode("utf-8"),
+                       file_name=app_view.transcript_filename(APT_ICAO, f"{_now:%Y-%m-%d %H:%M}"), mime="text/markdown",
+                       use_container_width=True, disabled=not _all, help="A Markdown file with each question, answer, its sources and the data age.")
     with st.expander("Tool status"):
         checks = None
         try:
@@ -366,9 +383,9 @@ with st.sidebar:
                 st.rerun()
 
 tracing_state()   # start the tracing set-up when the page renders, so the first question is traced too
-st.title("💬 Chat with SkyWatch")
-st.caption(f"Ask about {APT_ICAO} arrivals and SkyWatch's models. Every number in an answer is checked "
-           "against the data the tools returned; times are UTC.")
+st.markdown(app_view.header_html("Chat with SkyWatch", f"Ask about {APT_ICAO} arrivals and SkyWatch's models. Every number in an answer is checked "
+                                 "against the data the tools returned; times are UTC.",
+                                 [("Answers checked against the data", "ok"), ("Thumbs feed the audit log", "neutral")]), unsafe_allow_html=True)
 
 for e in st.session_state["chat"]:
     render(e)

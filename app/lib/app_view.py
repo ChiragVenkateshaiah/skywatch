@@ -247,3 +247,72 @@ def range_status(rows, live_version) -> dict:
     if ok:
         return {"level": "ok", "text": f"Model v{int(live_version)} has a stored range width, so its predictions show a range."}
     return {"level": "bad", "text": f"Model v{int(live_version)} has no stored range width: the App shows plain ETAs for it until one is written."}
+
+
+# ---- stage 3: chat upgrades ----------------------------------------------------------------------------------------------------------
+_SOURCE_KIND = {"ask_genie": "Genie", "search_docs": "Docs", "explain_eta": "Model explanation"}
+MAX_PAST = 12
+
+
+def source_chips(calls) -> list[dict]:
+    """One chip per distinct tool an answer used, in the order first used. A failed call makes its chip bad, even if the same tool worked earlier."""
+    order: list[str] = []
+    state: dict[str, dict] = {}
+    for c in calls or []:
+        if c.name not in state:
+            order.append(c.name)
+            kind = "Live snapshot" if c.prefetched else _SOURCE_KIND.get(c.name, "Data tool")
+            state[c.name] = {"text": f"{kind} · {c.name}", "level": "info"}
+        if c.error:
+            state[c.name] = {"text": f"Failed · {c.name}", "level": "bad"}
+    return [state[n] for n in order]
+
+
+def chips_html(chips: list[dict]) -> str:
+    if not chips:
+        return ""
+    return '<div class="sw-chips sw-chips-tight">' + "".join(chip_html(c["text"], c["level"]) for c in chips) + "</div>"
+
+
+def transcript_md(entries, airport: str, generated: str) -> str:
+    """A conversation as Markdown: each question and answer with its sources, data age and check state. No ids or endpoint names."""
+    head = f"# SkyWatch chat transcript\n\n{airport} · exported {generated} UTC · answers are grounded in the tools' data; times are UTC\n"
+    if not entries:
+        return head + "\nNo questions were asked in this conversation.\n"
+    parts = [head]
+    for e in entries:
+        t = e["turn"]
+        chips = source_chips(t.calls)
+        age = f" · data as of {str(e['as_of'])[:10]} {str(e['as_of'])[11:16]} UTC" if e.get("as_of") else ""
+        check = "checked against the tool results" if t.source == "llm" else "not a checked answer: the tool results were shown instead"
+        parts.append(f"\n**Q:** {t.question}\n\n{t.answer}\n\n_Sources: {', '.join(c['text'] for c in chips) or 'none'}{age} · {check}_\n")
+    return "".join(parts)
+
+
+def transcript_filename(airport: str, generated: str) -> str:
+    safe = "".join(ch for ch in airport if ch.isalnum()) or "airport"
+    stamp = generated.replace(" ", "_").replace(":", "").replace("-", "-")
+    return f"skywatch_chat_{safe}_{stamp}.md"
+
+
+def conversation_title(question) -> str:
+    q = (question or "").strip()
+    if not q:
+        return "New conversation"
+    return q if len(q) <= 48 else q[:47] + "…"
+
+
+def start_new(past: list, current: list) -> tuple[list, list]:
+    """Archive the current conversation (if it has any turns) at the front of the past list, capped, and start an empty one."""
+    if not current:
+        return list(past), []
+    return ([{"title": conversation_title(current[0]["turn"].question), "chat": current}] + list(past))[:MAX_PAST], []
+
+
+def open_past(past: list, current: list, index: int) -> tuple[list, list]:
+    """Make past[index] the current conversation; the one it replaces goes to the archive (so nothing is lost). A bad index changes nothing."""
+    if not 0 <= index < len(past):
+        return past, current
+    opened = past[index]["chat"]
+    rest = past[:index] + past[index + 1:]
+    return start_new(rest, current)[0], opened
