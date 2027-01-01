@@ -22,3 +22,17 @@ and 1 by the user (app keepalive). The filtered `train_eta` run (id 261160957228
 | 8 | 2026-12-31 (logged before start) | `skywatch_calibrate_crossfit` (`write=true`) | write the cross-fit range width for v14 (`@challenger`) to `skywatch.ml.eta_interval`; it recomputes the cross-fit (about 7 min) and appends ONE row only if check-day coverage on 2026-09-01 is at least 70 % and v14 has no row yet; previously print-only (half-width 2.009 min, coverage 85.3 %, accepted); changes no model, alias or prediction table | run 857919287284839, `SUCCESS` in 7.2 min: **half-width 2.009 min; check coverage 85.3 % on 2026-09-01; accepted=True; written=True**. Read back: `skywatch.ml.eta_interval` now has v9 (2.2765, replay 77.7 %) and **v14 (2.0093, target 0.8, check 0.8529, source `crossfit_calibration`, 2026-12-31 18:45 UTC)**. Aliases unchanged: champion v9, challenger v14 |
 
 **Used 8 of 10** (2 left; window to 2027-01-06 08:00 UTC). Decision 2026-12-31 (user): **hold at v9**, no promotion now; the 2 remaining runs are kept for one combined step (promotion if approved, the freshness fix taking effect, and the first collection window) after the user has seen the redesigned App. Deployed since the window opened: not job runs.
+
+
+## Run minutes (added 2027-01-01, from the job API; the cap counts runs, quota is compute)
+| # | Job | Minutes |
+|---|---|---|
+| 1 | promotion dry run (v13) | 1.1 |
+| 2 | `train_eta` control (v14) | 32.6 |
+| 3 | promotion dry run (v14) | not read (a dry-run gate like #1) |
+| 4 | cross-fit, print-only | 6.8 |
+| 5 | publish model card | 0.5 |
+| 6 | M3 Gate B (driver script, SQL alert, about 12 evaluations) | about 50 wall clock (warehouse, not a job run) |
+| 7 | smoothing experiment | 2.5 |
+| 8 | cross-fit, write | 6.9 |
+Known job runs total about 50 minutes. A 4-hour collection window is 240 minutes in one run: the first window is the measurement of what that costs. Add a minutes line to every new entry.
