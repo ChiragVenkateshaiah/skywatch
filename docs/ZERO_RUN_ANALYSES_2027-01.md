@@ -52,3 +52,10 @@ The planned collection window is one poller run of **240 minutes**, about **five
 5. **Add run minutes to the ledger** now (done below for the known runs).
 ## Caveats
 Three check days and one aircraft-behaviour day; replay data; v9 only (v14's model is not exported to a Volume, so its bucket calibration is untested); the local scoring mirrors `eta_features` and reproduces the published coverage exactly, which is the parity test; interval score uses alpha 0.2.
+
+## 5. Follow-up (2027-01-01, user: "go ahead"): bands built offline
+Branch `feat/range-bands` (`a58c64a`), plan `docs/RANGE_BANDS_PLAN.md` on that branch. Built and tested, **not run, not deployed**, ledger unchanged (8 of 10).
+- **Reconciled with the earlier frozen result** (`M1_UNCERTAINTY_PLAN` step 3 shipped a constant because bands were only 2.9 to 5.1 % narrower, and that still holds): the earlier rule did not test coverage by predicted time, and its note that error size hardly depends on the predicted minutes does not hold on the v9 check days. A new goal, a new rule, the user's approval needed.
+- **The proposed acceptance rule changed after a backtest**: a 70 to 90 % band on one check day rejected well-fitted bands on the easy day; it is now a floor only (overall and every band with at least 200 rows at least 70 %), with over-coverage reported. Leave-one-day-out with this module: bands accepted on 2026-10-01 and 12-01, rejected on the hard day 2026-11-01 (where the constant also fails its overall floor); the constant fails on 10-01 (far band 61 %). Mean interval score 9.29 vs 9.73 (4.5 % better).
+- One workspace run (about 7 minutes, `calibrate_crossfit` with `bands=true`) would fit bands on many days of out-of-fold errors and check them on the test day, for the live champion v9 if wanted. It is gated: a write needs an accepted check and `bands_rule_approved=true` (the user's approval of a rule).
+- Full merge of every branch: 761 tests, `bundle validate` OK, plan 3 to add / 3 to change / 0 to delete (no new job).
