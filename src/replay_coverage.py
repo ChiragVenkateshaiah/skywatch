@@ -33,6 +33,7 @@ from mlflow import MlflowClient
 from pyspark.sql import functions as F
 
 from lib import dq
+from lib import range_bands as rb
 from lib import range_ship as rs
 
 mlflow.set_registry_uri("databricks-uc")
@@ -45,7 +46,14 @@ widths = [r.asDict() for r in spark.table(INTERVAL_TABLE).where(F.col("model_ver
 HALF = rs.pick_halfwidth(widths, VERSION)
 if HALF is None:
     raise RuntimeError(f"{INTERVAL_TABLE} has no width for v{VERSION}; run skywatch_calibrate_interval first")
-print(f"{MODEL_NAME}@{ALIAS} = v{VERSION}, created {CREATED} UTC, stored half-width {HALF:.3f} min")
+# docs/RANGE_BANDS_PLAN.md: if this version has a complete set of band widths, score_eta shows THAT range, so the replay must measure that range
+BAND_TABLE = f"{CATALOG}.ml.eta_interval_band"
+_band_rows = (spark.table(BAND_TABLE).select("model_version", "band", "halfwidth_min").toPandas().to_dict("records")
+              if spark.catalog.tableExists(BAND_TABLE) else [])
+BAND_WIDTHS = rb.pick_band_widths(_band_rows, VERSION)
+WIDTH = BAND_WIDTHS if BAND_WIDTHS is not None else HALF
+print(f"{MODEL_NAME}@{ALIAS} = v{VERSION}, created {CREATED} UTC, " + (f"band half-widths {[round(w, 3) for w in BAND_WIDTHS]} min" if BAND_WIDTHS is not None
+      else f"stored half-width {HALF:.3f} min"))
 
 # COMMAND ----------
 # MAGIC %md ## 1. The newest days this version never saw (same rule as `calibrate_interval`)
@@ -82,10 +90,11 @@ print(f"{len(unseen)} unseen days, {len(usable)} usable; replay on {check_days}"
 
 # COMMAND ----------
 now = pd.Timestamp.now("UTC").tz_localize(None)
-per_day = rs.replay_per_day(pdf, list(ETA_FEATURES), ETA_TARGET, model, HALF, check_days)
+per_day = rs.replay_per_day(pdf, list(ETA_FEATURES), ETA_TARGET, model, WIDTH, check_days)
 rows = rs.coverage_health_rows(per_day, now, check="coverage_replay")
 for r in rows:
-    r["detail"] = f"REPLAY v{VERSION}, width {HALF:.3f} min: " + r["detail"]
+    r["detail"] = (f"REPLAY v{VERSION}, " + (f"band widths {[round(w, 2) for w in BAND_WIDTHS]} min: " if BAND_WIDTHS is not None else f"width {HALF:.3f} min: ")
+                   + r["detail"])
 out = pd.DataFrame(rows)
 display(out)
 

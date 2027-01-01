@@ -164,18 +164,27 @@ score_pdf["predicted_touchdown_ts"] = (
 )
 score_pdf["model_version"] = MODEL_VERSION
 
+from lib import range_bands as rb  # noqa: E402
 from lib import range_ship as rs  # noqa: E402
 
 INTERVAL_TABLE = f"{CATALOG}.ml.eta_interval"
+BAND_TABLE = f"{CATALOG}.ml.eta_interval_band"       # optional (docs/RANGE_BANDS_PLAN.md): a width per band of predicted minutes
 _widths = (spark.table(INTERVAL_TABLE).select("model_version", "halfwidth_min").toPandas().to_dict("records")
            if spark.catalog.tableExists(INTERVAL_TABLE) else [])
 HALF_WIDTH = rs.pick_halfwidth(_widths, MODEL_VERSION)
-_lo, _hi, _half = rs.range_for(score_pdf["predicted_eta_min"], HALF_WIDTH)
+_bands = (spark.table(BAND_TABLE).select("model_version", "band", "halfwidth_min").toPandas().to_dict("records")
+          if spark.catalog.tableExists(BAND_TABLE) else [])
+BAND_WIDTHS = rb.pick_band_widths(_bands, MODEL_VERSION)         # None unless this version has a complete, valid set: then the constant path below
+if BAND_WIDTHS is not None:
+    _lo, _hi, _half = rb.range_for_bands(score_pdf["predicted_eta_min"], BAND_WIDTHS)
+else:
+    _lo, _hi, _half = rs.range_for(score_pdf["predicted_eta_min"], HALF_WIDTH)
 nan = float("nan")
 score_pdf["eta_lo_min"] = _lo if _lo is not None else nan
 score_pdf["eta_hi_min"] = _hi if _hi is not None else nan
 score_pdf["halfwidth_min"] = _half if _half is not None else nan
-print(f"range: +/- {HALF_WIDTH:.3f} min (v{MODEL_VERSION}, {INTERVAL_TABLE})" if HALF_WIDTH is not None
+print(f"range: per band {[round(w, 2) for w in BAND_WIDTHS]} min (v{MODEL_VERSION}, {BAND_TABLE})" if BAND_WIDTHS is not None
+      else f"range: +/- {HALF_WIDTH:.3f} min (v{MODEL_VERSION}, {INTERVAL_TABLE})" if HALF_WIDTH is not None
       else f"range: none, no width stored for v{MODEL_VERSION} in {INTERVAL_TABLE}")
 score_pdf["scored_at"] = dt.datetime.now(dt.timezone.utc)
 

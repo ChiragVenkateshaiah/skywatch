@@ -25,11 +25,17 @@ dbutils.widgets.text("test_date", "2026-09-01")
 dbutils.widgets.text("folds", "5")
 dbutils.widgets.text("seed", "1")                     # the LightGBM seed; the fold layout seed is frozen (42)
 dbutils.widgets.dropdown("write", "false", ["false", "true"])
+# Bands (docs/RANGE_BANDS_PLAN.md): a width per band of predicted minutes. Off by default, so the frozen constant-width run above is unchanged.
+dbutils.widgets.dropdown("bands", "false", ["false", "true"])
+dbutils.widgets.dropdown("bands_rule_approved", "false", ["false", "true"])   # writing bands needs the user's approval of the PROPOSED rule, stated here
 STREAM, MODEL_NAME, ALIAS, TEST_DATE = (dbutils.widgets.get(k) for k in
                                         ("stream_schema", "model_name", "model_alias", "test_date"))
 FOLDS, SEED, WRITE = int(dbutils.widgets.get("folds")), int(dbutils.widgets.get("seed")), dbutils.widgets.get("write") == "true"
+BANDS = dbutils.widgets.get("bands") == "true"
+RULE_APPROVED = dbutils.widgets.get("bands_rule_approved") == "true"
 CATALOG = STREAM.split(".")[0]
 TABLE = f"{CATALOG}.ml.eta_interval"
+BAND_TABLE = f"{CATALOG}.ml.eta_interval_band"
 QUALITY_TABLE = f"{STREAM}.gold_day_quality"
 
 # COMMAND ----------
@@ -43,6 +49,7 @@ from mlflow import MlflowClient
 from pyspark.sql import functions as F
 
 from lib import dq
+from lib import range_bands as rb
 from lib import range_ship as rs
 
 mlflow.set_registry_uri("databricks-uc")
@@ -110,6 +117,29 @@ print("VERDICT:", "ACCEPTED" if ACCEPTED else "REJECTED: no row will be written"
       + ("" if FROZEN else f" (folds {FOLDS} is not the frozen {rs.CROSSFIT_FOLDS})"))
 
 # COMMAND ----------
+# MAGIC %md
+# MAGIC ## 3b. Widths per band of predicted minutes (only if `bands` = true; the acceptance rule is PROPOSED, not frozen)
+# MAGIC Fitted on the same pooled out-of-fold errors, by the frozen bands (< 5, 5-10, 10-20, 20+ minutes), widths never falling with the prediction.
+# MAGIC The check is the registered model on the test day, per band: accepted only if overall coverage is at least 70 % and every band with at
+# MAGIC least 200 rows is at least 70 %; a band above 90 % is reported as too wide, not failed (a ceiling on one day mostly measures day noise).
+# MAGIC One check day, so a pass is one reading, not a benchmark.
+
+# COMMAND ----------
+BANDS_ACCEPTED, bt = False, []
+if BANDS:
+    bt = rb.band_table(res["oof_pred"], res["oof_abs_err"])
+    bands = [r["halfwidth_min"] for r in bt]
+    t_day = pdf[pdf["obs_date"] == TEST_DATE]
+    chk = rb.band_coverage(model.predict(t_day[FEATS]), t_day[ETA_TARGET], bands)
+    verdict = rb.accept_bands(chk)
+    display(pd.DataFrame([{**r, "constant_halfwidth": float(res["halfwidth_min"])} for r in bt]).round(3))
+    display(pd.DataFrame(verdict["per_band"]).round(3))
+    print(f"band widths {[round(w, 3) for w in bands]} (constant {res['halfwidth_min']:.3f}); check on {TEST_DATE}: overall {100 * verdict['overall']:.1f} %")
+    BANDS_ACCEPTED = verdict["accepted"] and FROZEN
+    print("BANDS VERDICT:", "ACCEPTED" if BANDS_ACCEPTED else "REJECTED: no band rows will be written; " + "; ".join(verdict["reasons"]),
+          f"| bands above 90 % (too wide, information): {verdict['wide']}")
+
+# COMMAND ----------
 # MAGIC %md ## 4. Write one row (only if `write` = true AND accepted AND no row for this version)
 
 # COMMAND ----------
@@ -127,5 +157,25 @@ if WRITE and ACCEPTED:
         raise RuntimeError(f"{TABLE} already has a row for v{VERSION}; delete it on purpose before a new one")
     spark.createDataFrame(row).write.mode("append").option("mergeSchema", "true").saveAsTable(TABLE)
     print(f"wrote 1 row to {TABLE}")
+# COMMAND ----------
+# MAGIC %md ## 4b. Write the four band rows (only if `write`, `bands`, an accepted check, the approved rule, and no band rows for this version)
+
+# COMMAND ----------
+BAND_NOTE = ""
+if BANDS:
+    if WRITE and BANDS_ACCEPTED:
+        if not RULE_APPROVED:
+            raise RuntimeError("the band acceptance rule is PROPOSED: set bands_rule_approved=true only after the user has approved it in writing")
+        if spark.catalog.tableExists(BAND_TABLE) and spark.table(BAND_TABLE).where(F.col("model_version") == VERSION).count():
+            raise RuntimeError(f"{BAND_TABLE} already has band rows for v{VERSION}; delete them on purpose before new ones")
+        now_ = pd.Timestamp.now("UTC").tz_localize(None)
+        band_rows = pd.DataFrame([{"model_version": VERSION, **r, "target_coverage": rs.CROSSFIT_TARGET, "n_errors": res["n_errors"],
+                                   "check_days": TEST_DATE, "check_coverage": float(verdict["overall"]), "source": rb.SOURCE, "created_at": now_}
+                                  for r in bt])
+        spark.createDataFrame(band_rows.astype(object).where(band_rows.notna(), None)).write.mode("append").option("mergeSchema", "true").saveAsTable(BAND_TABLE)
+        print(f"wrote {len(band_rows)} band rows to {BAND_TABLE}")
+    else:
+        print(f"no band rows written (write={WRITE}, accepted={BANDS_ACCEPTED})")
+    BAND_NOTE = f"; bands {[round(r['halfwidth_min'], 2) for r in bt]} overall {100 * verdict['overall']:.1f} % accepted={BANDS_ACCEPTED} written={WRITE and BANDS_ACCEPTED and RULE_APPROVED}"
 dbutils.notebook.exit(f"v{VERSION} half {res['halfwidth_min']:.3f} min; check coverage {100 * res['check_coverage']:.1f} % "
-                      f"on {TEST_DATE}; accepted={ACCEPTED}; written={WRITE and ACCEPTED}")
+                      f"on {TEST_DATE}; accepted={ACCEPTED}; written={WRITE and ACCEPTED}" + BAND_NOTE)
