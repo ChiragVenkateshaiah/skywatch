@@ -68,3 +68,5 @@ Also: `feat/m1-smoothing-impl` now carries the smoothing result (not confirmed).
 Added 2026-12-31: row 17 `feat/window-asof` (after 13 `feat/fresh-aircraft`): the collection window build (as-of scorer, checks, notebook, two jobs). Full trial merge of all 13 branches: clean, 731 tests, `ruff` clean, `bundle validate` OK; deploy plan 3 to add, 3 to change, 0 to delete.
 
 Added 2027-01-01: row 18 `feat/range-bands` (after 11 `feat/range-width`): range widths by predicted time, opt-in and inert until a band table exists. Full trial merge of all 14 branches: clean, 761 tests, `ruff` clean, `bundle validate` OK, deploy plan unchanged (3 to add, 3 to change, 0 to delete).
+
+Added 2027-01-01: row 19 `feat/app-redesign-caption` (after 16 `feat/app-redesign`): the data-driven range caption. Full trial merge of all 15 branches: clean, tests pass, `ruff` clean, `bundle validate` OK.

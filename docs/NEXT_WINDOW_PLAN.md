@@ -8,7 +8,7 @@
 - **Still waiting on the user**, not on a window: the App review, the Genie v2 go-ahead, whether the reduced Gate B bar counts (no schedule until then), when to open PRs.
 
 ## Before the window (offline, no runs, can start now)
-1. **App caption** (`lib/range_text.CAPTION`, copied to the App): replace "about 8 in 10 landings fall inside it" with wording true for the bands ("wider the further out the aircraft is; about 8 in 10 fall inside it at each distance"), with tests. It must ship **with** the bands, not before (today's text is true for neither).
+1. **App caption: PREPARED (2027-01-01), branch `feat/app-redesign-caption`, built and tested, not deployed.** `lib/range_text.caption_for(half_widths)` is **data-driven**: with one fixed margin it says so and adds that the range holds less well beyond about 15 minutes out (true today: the v9 constant covered about 63 to 69 % beyond 20 minutes); with margins that differ by distance it says the margin grows with distance, quotes the smallest and largest shown, and says it **aims at** 8 in 10 at every distance (checked on days the model had not seen), never that it is guaranteed. Because it follows the widths shown, it is true in either world and **can deploy before or after the bands**. Seen rendering in both worlds on live data (the bands one with simulated widths). Suite 493 on the branch.
 2. **A check that the bands reach the App end to end on replay data** is covered by the print-only run; the first real proof is the `score_eta` run below.
 3. Anything the user decides from the App review.
 4. **The deploy tree**: one merge containing every deployed resource (`deploy/bands` is the latest; the caption branch is added to it).
