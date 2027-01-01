@@ -8,7 +8,7 @@ JOB = (ROOT / "resources" / "skywatch.calibratecrossfit.job.yml").read_text()
 
 
 def write_branch():
-    return NB.split("if WRITE and ACCEPTED", 1)[1]
+    return NB.split("if WRITE and ACCEPTED", 1)[1].split("# COMMAND ----------", 1)[0]      # this notebook cell only (the band cells follow it)
 
 
 def test_widgets_and_defaults():
@@ -43,8 +43,10 @@ def test_params_and_final_model_come_from_the_registered_model():
 
 def test_the_only_write_is_one_eta_interval_row_inside_the_guarded_branch():
     assert 'TABLE = f"{CATALOG}.ml.eta_interval"' in NB
-    assert len(re.findall(r"saveAsTable\(", NB)) == 1 and len(re.findall(r"\.write\b", NB)) == 1
-    assert "saveAsTable(TABLE)" in write_branch()
+    # exactly two writes since docs/RANGE_BANDS_PLAN.md: the original constant row (this branch, unchanged) and the opt-in band rows, which sit
+    # behind their own guard (tests/test_range_bands_wiring.py pins: bands off by default, an approved rule, an accepted check, no existing rows)
+    assert len(re.findall(r"saveAsTable\(", NB)) == 2 and len(re.findall(r"\.write\b", NB)) == 2
+    assert "saveAsTable(TABLE)" in write_branch() and "saveAsTable(BAND_TABLE)" not in write_branch()
     assert "if WRITE and ACCEPTED" in NB and NB.count("if WRITE and ACCEPTED") == 1
     assert "ACCEPTED = rs.accept_width(" in NB and "FROZEN" in NB.split("ACCEPTED =", 1)[1].split("\n", 1)[0] + "FROZEN"
     for bad in ("set_registered_model_alias", "set_model_version_tag", "DELETE", "DROP", "MERGE", "INSERT", "insertInto",

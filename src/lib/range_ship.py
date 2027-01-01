@@ -243,7 +243,7 @@ def crossfit_width(df, feats, target, fit_fn, final_model, usable_days, test_day
         raise ValueError(f"folds must be between 2 and the {len(pool)} usable days, got {k}")
     folds = iv.day_folds(pool, k, seed)
     not_test = df[df[day_col] != test_day]
-    errs, per_day = [], {}
+    errs, preds, per_day = [], [], {}
     for held in folds:
         is_held = not_test[day_col].isin(held)
         train, hold = not_test[~is_held], not_test[is_held]
@@ -252,11 +252,14 @@ def crossfit_width(df, feats, target, fit_fn, final_model, usable_days, test_day
         if test_day in set(train[day_col]) or set(held) & set(train[day_col]):
             raise ValueError("fold leak: the test day or a held-out day is in the training set")
         model = fit_fn(train)
-        e = np.abs(np.asarray(model.predict(hold[feats]), dtype=float) - hold[target].to_numpy(dtype=float))
+        p_hold = np.asarray(model.predict(hold[feats]), dtype=float)
+        e = np.abs(p_hold - hold[target].to_numpy(dtype=float))
         errs.append(e)
+        preds.append(p_hold)
         for d in held:
             per_day[d] = e[(hold[day_col] == d).to_numpy()]
     all_err = np.concatenate(errs)
+    all_pred = np.concatenate(preds)
     half = iv.halfwidth(all_err, q)
     days = [{"day": d, **_coverage_item(int((per_day[d] <= half).sum()), len(per_day[d]))} for d in sorted(per_day)]
     by_year: dict[str, list[int]] = {}
@@ -269,6 +272,7 @@ def crossfit_width(df, feats, target, fit_fn, final_model, usable_days, test_day
     y = t[target].to_numpy(dtype=float)
     n_in = int(((y >= lo) & (y <= hi)).sum())
     return {"halfwidth_min": half, "n_errors": int(all_err.size), "oof_mae": float(all_err.mean()),
+            "oof_pred": all_pred.tolist(), "oof_abs_err": all_err.tolist(),   # aligned out-of-fold values as lists (a result compares equal), for lib.range_bands
             "per_day": days, "by_year": {y_: _coverage_item(*v) for y_, v in sorted(by_year.items())},
             "check": {"day": test_day, **_coverage_item(n_in, len(t))},
             "check_covered": n_in, "check_n": int(len(t)), "check_coverage": n_in / len(t),
