@@ -38,3 +38,6 @@ and 1 by the user (app keepalive). The filtered `train_eta` run (id 261160957228
 | 8 | cross-fit, write | 6.9 |
 | 9 | cross-fit with bands, print-only (v9) | 1.8 |
 Known job runs total about 50 minutes. A 4-hour collection window is 240 minutes in one run: the first window is the measurement of what that costs. Add a minutes line to every new entry.
+
+## Decision 2027-01-01 (user): hold the bands write until the window resets
+The print-only bands check (run 9) is accepted; the write (`write=true bands_rule_approved=true`, about 2 minutes) waits for the window that opens **2027-01-06 08:00 UTC**, when 10 fresh runs are available. One run (10) stays unused in this window. Nothing user-visible changes before then. Sequence in `docs/NEXT_WINDOW_PLAN.md`.
