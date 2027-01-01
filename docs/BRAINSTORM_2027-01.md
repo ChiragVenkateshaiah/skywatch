@@ -58,3 +58,6 @@ Per 15-minute bin (bins with any landing): mean 12.1, median 13, 90th percentile
 - **Agree with caution:** 3 (landing probability is a real gap: training labels only exist for aircraft that landed; first step is the read-only breakdown of the 43 %, not a model), 13 (attractive and simple; backtest before believing it), 16 (track compute minutes in the ledger; cheap).
 - **Would not do now:** 7 (a percentile warning replaces the capacity question with a different one; only if the AAR cannot be grounded), 8 (lifecycle events only matter once there is a schedule), 21 (after the owner has reviewed the App).
 - **Zero-run work available now (read-only SQL or offline):** ideas 1, 2, 3 (the breakdown), 10, 12, 13 (backtest on stored predictions if enough exist), 15, 16, 19, 22, 23.
+
+## Update 2027-01-01: idea 3 review done
+The 9.4 % non-lander group was reviewed (`docs/NONLANDER_REVIEW_2027-01.md`): not a label gap (87 % overflights at altitude, 12 % departures and ground movements, 0 missed-landing signatures). What remains of idea 3 is a precision problem in the inbound flag; an altitude filter is a free first step and a landing-probability model a second.
