@@ -72,5 +72,14 @@ def test_job_is_on_demand_print_only_by_default():
     assert "schedule" not in JOB.lower().replace("no schedule", "")
     assert 'name: write\n          default: "false"' in JOB
     assert "notebook_path: ../src/calibrate_crossfit.py" in JOB
-    assert 'write: "{{job.parameters.write}}"' in JOB and "model_alias: challenger" in JOB
+    assert 'write: "{{job.parameters.write}}"' in JOB
+    # the alias is a run parameter whose default is still the challenger (the frozen behaviour); a run may name the champion (docs/RANGE_BANDS_PLAN.md)
+    assert 'model_alias: "{{job.parameters.model_alias}}"' in JOB and 'name: model_alias\n          default: "challenger"' in JOB
     assert "test_date: ${var.eta_test_date}" in JOB and 'folds: "5"' in JOB and 'seed: "1"' in JOB
+
+
+def test_the_job_passes_the_band_switches_as_run_parameters_both_off_by_default():
+    for name in ("bands", "bands_rule_approved"):
+        assert f'name: {name}\n          default: "false"' in JOB, name
+        assert f'{name}: "{{{{job.parameters.{name}}}}}"' in JOB, name
+    assert JOB.count("default:") == 4                       # write, model_alias, bands, bands_rule_approved: nothing else became a parameter

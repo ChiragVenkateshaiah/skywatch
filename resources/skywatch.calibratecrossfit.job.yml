@@ -3,6 +3,9 @@
 # and only if the check-day coverage is at least 70 % and the model version has no row yet.
 #   databricks bundle run skywatch_calibrate_crossfit -t dev            (print only)
 #   databricks bundle run skywatch_calibrate_crossfit -t dev --params write=true
+# Run parameters: model_alias = challenger (default) or champion (calibrate the live model); bands = also fit and check widths per band of predicted
+# minutes (docs/RANGE_BANDS_PLAN.md, off by default); bands_rule_approved = a band WRITE is refused unless "true" (the user's written approval of the rule).
+#   databricks bundle run skywatch_calibrate_crossfit -t dev --params model_alias=champion,bands=true     (print only)
 
 resources:
   jobs:
@@ -16,6 +19,12 @@ resources:
       parameters:
         - name: write
           default: "false"
+        - name: model_alias
+          default: "challenger"
+        - name: bands
+          default: "false"
+        - name: bands_rule_approved
+          default: "false"
       tasks:
         - task_key: calibrate
           notebook_task:
@@ -23,10 +32,12 @@ resources:
             base_parameters:
               stream_schema: ${var.catalog}.${var.stream_schema}
               model_name: ${var.catalog}.ml.eta_touchdown
-              model_alias: challenger
+              model_alias: "{{job.parameters.model_alias}}"
               test_date: ${var.eta_test_date}
               folds: "5"
               seed: "1"
               write: "{{job.parameters.write}}"
+              bands: "{{job.parameters.bands}}"
+              bands_rule_approved: "{{job.parameters.bands_rule_approved}}"
       queue:
         enabled: true
