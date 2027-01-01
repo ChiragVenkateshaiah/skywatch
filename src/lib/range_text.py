@@ -9,8 +9,34 @@ from __future__ import annotations
 import math
 
 EN_DASH = "–"
-CAPTION = ("Range = prediction ± a margin set from the model's past errors. About 8 in 10 landings fall inside it "
-           "(measured on days the model had not seen).")
+# One fixed margin (today). Honest about the far end: on the v9 replay days this margin covered about 94 % of predictions under 5 minutes and about
+# 63 to 69 % beyond 20 minutes (docs/ZERO_RUN_ANALYSES_2027-01.md), so the caption does not promise 8 in 10 for every aircraft.
+CAPTION = ("Range = prediction ± a fixed margin set from the model's past errors. About 8 in 10 landings fall inside it overall "
+           "(measured on days the model had not seen), but it holds less well for aircraft more than about 15 minutes out.")
+_BANDED_SPREAD = 0.05     # widths differing by more than this many minutes are a margin per distance, not one fixed margin
+
+
+def caption_for(half_widths) -> str | None:
+    """The caption for the widths actually shown (one per row; missing, non-numeric, non-positive or infinite values are ignored).
+    No usable width: None (no range is shown, so nothing to explain). One margin: CAPTION. Margins that differ: says the margin grows with
+    distance and quotes the smallest and largest shown; it says the range AIMS at 8 in 10 at every distance, never that it is guaranteed.
+    Pure Python (this file is shared with the App): any iterable of numbers works, a numpy array or a pandas Series included."""
+    if half_widths is None:
+        return None
+    vals = [float(v) for v in half_widths if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0]
+    if not vals:
+        return None
+    lo, hi = min(vals), max(vals)
+    if hi - lo <= _BANDED_SPREAD:
+        return CAPTION
+    return (f"Range = prediction ± a margin that grows with how far out the aircraft is (about ±{half_up_1(lo)} min when it is a few minutes away, "
+            f"up to ±{half_up_1(hi)} min further out). It aims at 8 in 10 landings inside it at every distance "
+            "(checked on days the model had not seen).")
+
+
+def half_up_1(x: float) -> str:
+    """One decimal, half-up (2.95 -> 3.0), so the quoted margins never disagree with the whole-minute rounding rule."""
+    return f"{math.floor(float(x) * 10 + 0.5) / 10:.1f}"
 
 
 def half_up(x: float) -> int:

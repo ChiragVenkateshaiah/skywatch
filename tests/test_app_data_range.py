@@ -70,4 +70,4 @@ def test_dashboard_tooltip_and_caption_use_the_shared_formatter():
     import re
     assert re.search(r"^from lib import .*\brange_text\b", text, re.M)
     assert 'range_text.eta_text(r["predicted_eta_min"], r["eta_lo_min"], r["eta_hi_min"])' in text
-    assert "range_text.CAPTION" in text and 'md["eta_lo_min"].notna().any()' in text   # caption only when a range exists
+    assert "range_text.caption_for(" in text and 'md["eta_lo_min"].notna().any()' in text   # caption only when a range exists

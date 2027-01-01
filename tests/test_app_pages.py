@@ -95,7 +95,7 @@ def test_arrivals_has_filters_the_map_the_table_with_range_and_a_csv_download():
 def test_the_map_tooltip_and_caption_use_the_shared_range_formatter():
     assert re.search(r"^from lib import .*\brange_text\b", COMMON, re.M)
     assert 'range_text.eta_text(r["predicted_eta_min"], r["eta_lo_min"], r["eta_hi_min"])' in COMMON
-    assert "range_text.CAPTION" in COMMON and 'md["eta_lo_min"].notna().any()' in COMMON   # the caption only when a range exists
+    assert "range_text.caption_for(" in COMMON and 'md["eta_lo_min"].notna().any()' in COMMON   # the caption only when a range exists
 
 
 # ----------------------------------------------------------------------------------------------------------- forecast

@@ -149,5 +149,7 @@ def render_map(preds: pd.DataFrame, flags: pd.DataFrame) -> pd.DataFrame | None:
                              initial_view_state=pdk.ViewState(latitude=APT_LAT, longitude=APT_LON, zoom=7)))   # Streamlit 1.38: no height argument
     st.caption("Dot colour = predicted ETA (" + " · ".join(lbl for _, lbl, _ in ETA_BANDS) + ") · rings = alerts · black dot = " + APT_ICAO)
     if md["eta_lo_min"].notna().any():
-        st.caption(range_text.CAPTION)
+        cap = range_text.caption_for(md["halfwidth_min"])       # says what the shown widths are: one fixed margin, or one per distance
+        if cap:
+            st.caption(cap)
     return md
