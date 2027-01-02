@@ -61,3 +61,6 @@ Per 15-minute bin (bins with any landing): mean 12.1, median 13, 90th percentile
 
 ## Update 2027-01-01: idea 3 review done
 The 9.4 % non-lander group was reviewed (`docs/NONLANDER_REVIEW_2027-01.md`): not a label gap (87 % overflights at altitude, 12 % departures and ground movements, 0 missed-landing signatures). What remains of idea 3 is a precision problem in the inbound flag; an altitude filter is a free first step and a landing-probability model a second.
+
+## Update 2027-01-02: idea 13 strengthened, idea 6 and 5 quantified
+The historical-replay C2 backtest (`docs/GATE_C_BACKTEST_2027-01.md`) found that the served Model 2 is a climatology that ignores the day's traffic, so the warning fires only at the average busy times (2 weekly slots at AAR 90), catches 7 to 10 % of over-capacity bins, and never fires at AAR 100 or more. Idea 13 (near-term demand from Model 1's predicted touchdowns, the design intent in `demand_lib`) is now the leading candidate for a warning that sees the actual day; its backtest is the next offline step.
