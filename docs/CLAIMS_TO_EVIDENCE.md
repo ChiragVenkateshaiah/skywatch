@@ -23,7 +23,7 @@ Status words: **seen on the workspace** (a job, table or query I read back), **s
 | 16 | The weekly live-collection window (4 hours) and its as-of reconstruction are **designed and tested offline** | | `docs/COLLECTION_WINDOW_PLAN.md`; `feat/window-asof` (66 tests, causality tested on real Spark frames) | **built, not run** | the poller run, the pipeline on a long window and the quota cost are untested |
 
 ## Claims I do not make
-- That the warning **works on real traffic**, or that 90 an hour is KATL's acceptance rate (Gate C needs about 7 days of live forecast runs; see `docs/GATE_C_DEFINITION.md`).
+- That the warning **works on real traffic**, or that 90 an hour is KATL's acceptance rate (Gate C needs at least 7 distinct days of live forecast runs; the approved definition is in `docs/GATE_C_DEFINITION.md`).
 - That any result is live: all results above are replay, stated as such.
 - That v14 or the banded range is better **in production** (not promoted, not applied).
 - Anything about staffing, gates or crews; anything implying Databricks endorsement.

@@ -1,4 +1,4 @@
-# Gate C definition (proposal, 2027-01-01): what counts, written before any window runs. NEEDS THE USER'S APPROVAL. Nothing run.
+# Gate C definition (APPROVED 2027-01-02): what counts, written before any window runs. Nothing run.
 
 Frozen text this refines (`docs/M3_WARNING_PLAN.md` section 5): *Gate C, real history: precision, recall, false alarms per day, once at least **7 days** of forecast runs with actual counts exist; **report only**; fewer than 7 days is written as "insufficient data".* Nothing below loosens that; it defines the words "forecast runs", "days" and "overload", and splits the gate in two, as the Opus review suggested (`docs/BRAINSTORM_2027-01.md` ideas 11 and 22).
 
@@ -30,3 +30,7 @@ That the warning works on real traffic (only a **live** source of at least 7 day
 1. **Approve the split** (C1 plumbing, C2 skill) and the **three sources kept separate**, with as-of labelled "window replay on live data".
 2. **Approve the AAR sweep** as the only way C2 is reported, and who supplies a real AAR if one becomes available.
 3. **Run a historical-replay C2 now?** It is zero workspace runs if the forecasts are reconstructed locally from the model artifact (or a small notebook run later), it uses the existing rule code (`lib/warning_rule.replay`), and it would give a first, **in-sample**, clearly labelled reading across 38 days while the live weeks accumulate. It cannot stand in for Gate C.
+
+## Approval (2027-01-02, user: "Approve Gate C definition")
+- **Approved and frozen from this date:** decision 1 (the split into C1 plumbing and C2 skill; the three sources kept separate, with the as-of reconstruction always labelled "window replay on live data") and decision 2 (C2 is reported only as an AAR sweep with n beside every cell; a real AAR must be named and sourced by the user). Everything in the sections above (definitions of forecast run, day, overload, notification; what is reported; what is not claimed) is now the written definition. **A change needs a new dated entry here, and no rule value may change after a Gate C result is seen.**
+- **Not decided:** decision 3 (run a historical-replay C2 now, in-sample and labelled). It was part of the proposal but the approval did not name it; it waits for an explicit yes. Nothing has been run for it.
