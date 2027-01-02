@@ -64,3 +64,6 @@ The 9.4 % non-lander group was reviewed (`docs/NONLANDER_REVIEW_2027-01.md`): no
 
 ## Update 2027-01-02: idea 13 strengthened, idea 6 and 5 quantified
 The historical-replay C2 backtest (`docs/GATE_C_BACKTEST_2027-01.md`) found that the served Model 2 is a climatology that ignores the day's traffic, so the warning fires only at the average busy times (2 weekly slots at AAR 90), catches 7 to 10 % of over-capacity bins, and never fires at AAR 100 or more. Idea 13 (near-term demand from Model 1's predicted touchdowns, the design intent in `demand_lib`) is now the leading candidate for a warning that sees the actual day; its backtest is the next offline step.
+
+## Update 2027-01-02 (later): idea 13 backtested
+`docs/FEED_BACKTEST_2027-01.md`: a feed of Model 1's predicted landings beats the climatology only in the first 15 minutes (count error 2.34 to 2.49 against 3.15 per bin) and is structurally invalid beyond (+13 overcount in bin 1, blind after 40 minutes). As a warning driver it raises recall at AAR 90 from 0.10 to 0.35 (0.44 with a hybrid) at the price of 3 to 4 false alarms a day. Next: a proper landing probability and a stacked Model 2 v2 (offline first).
