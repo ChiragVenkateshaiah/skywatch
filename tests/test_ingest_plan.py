@@ -45,3 +45,11 @@ def test_cap_reached_is_inclusive_and_uses_gigabytes():
 def test_choose_variant_threshold_prod_wins_unless_under_80_percent_of_the_best():
     assert ing.choose_variant({"prod": 2.4e9, "staging": 3.0e9}) == "prod"          # exactly 80 %: prod is kept
     assert ing.choose_variant({"prod": 1.0e9, "staging": 3.0e9}) == "staging"
+
+
+def test_parse_head_takes_the_final_status_and_the_last_content_length_after_redirects_and_a_proxy_line():
+    text = ("HTTP/1.1 200 Connection Established\r\n\r\nHTTP/2 302 \r\nlocation: https://x\r\ncontent-length: 0\r\n\r\n"
+            "HTTP/1.1 200 Connection Established\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: 2000000000\r\naccept-ranges: bytes\r\n\r\n")
+    assert ing.parse_head(text) == (200, 2000000000)
+    assert ing.parse_head("HTTP/1.1 200 Connection Established\r\n\r\nHTTP/2 404 \r\ncontent-length: 9\r\n\r\n") == (404, 9)
+    assert ing.parse_head("") == (0, 0)

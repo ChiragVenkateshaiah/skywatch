@@ -92,18 +92,23 @@ def offered_days(earliest, latest):
     return avail
 
 
+def parse_head(text: str):
+    """(final status, size in bytes) from the output of `curl -sIL` (redirects and a proxy CONNECT line included)."""
+    status = re.findall(r"^HTTP/\S+ (\d+)", text, re.M)
+    lengths = [int(x) for x in re.findall(r"^content-length:\s*(\d+)", text, re.I | re.M)]
+    return (int(status[-1]) if status else 0), (lengths[-1] if lengths else 0)
+
+
 def head_sizes(day, variants):
     sizes = {}
     for v in variants:
         tot = 0
-        for part in ("aa", "ab", "ac"):
+        for part in ("aa", "ab", "ac", "ad"):
             u = f"https://github.com/adsblol/globe_history_{day.year}/releases/download/v{day:%Y.%m.%d}-planes-readsb-{v}-0/v{day:%Y.%m.%d}-planes-readsb-{v}-0.tar.{part}"
-            h = subprocess.run(["curl", "-sIL", "--max-time", "40", u], capture_output=True, text=True).stdout
-            last = h.split("\r\n\r\n")[-2] if "\r\n\r\n" in h else h
-            if " 200" not in last.splitlines()[0] if last.splitlines() else True:
+            status, n = parse_head(subprocess.run(["curl", "-sIL", "--max-time", "40", u], capture_output=True, text=True).stdout)
+            if status != 200:
                 break
-            m = re.search(r"content-length:\s*(\d+)", last, re.I)
-            tot += int(m[1]) if m else 0
+            tot += n
         sizes[v] = tot
     return sizes
 
