@@ -191,3 +191,28 @@ def test_ring_edges_are_half_open_low_edge_in_high_edge_out(monkeypatch):
     ep, ring, _ = te.far_points(p, APT)
     labels = dict(zip(range(len(ring)), ring))
     assert labels == {0: "120-180", 1: "180-250"}                                # 119.999 and 400.0 belong to no ring; 120 is in, 180 moves to the next ring
+
+
+# ----------------------------------------------------------------------------------------------------- the lean storage profile
+def _row(dist, phase, err=10.0, **kw):
+    return {"snapshot_ts": pd.Timestamp("2026-12-01"), "icao": "a", "ac_type": "B738", "lat": 33.7, "lon": -84.4, "alt_ft": 5000.0, "gs_kt": 250.0, "track_deg": 90.0,
+            "vertical_rate_fpm": -500.0, "sel_altitude_ft": 3000.0, "dist_to_apt_nm": dist, "heading_err_deg": err, "phase": phase, "is_grounded": phase == "ground",
+            "callsign": "X", "registration": "R", "squawk": "1", "source": "adsblol_archive", **kw}
+
+
+def test_lean_keeps_near_rows_except_cruise_and_only_inbound_descending_or_level_rows_beyond_60nm():
+    df = pd.DataFrame([_row(30, "descent"), _row(30, "cruise"), _row(30, "ground"), _row(60, "climb"),           # kept, dropped, kept, kept (60 is near)
+                       _row(61, "descent", err=60), _row(61, "descent", err=61), _row(90, "level", err=0), _row(90, "climb", err=0),   # kept, dropped (not inbound), kept, dropped (climb)
+                       _row(90, "ground", err=0), _row(119, "cruise", err=0)])                                                     # dropped, dropped
+    out = te.lean_positions(df)
+    assert list(out.index) == [0, 2, 3, 4, 6]
+
+
+def test_lean_drops_identifying_and_unused_columns_but_keeps_the_source_flag_and_feature_columns():
+    out = te.lean_positions(pd.DataFrame([_row(30, "descent")]))
+    assert {"snapshot_ts", "icao", "lat", "lon", "alt_ft", "gs_kt", "track_deg", "vertical_rate_fpm", "dist_to_apt_nm", "heading_err_deg", "phase", "is_grounded", "source"} <= set(out.columns)
+    assert not ({"registration", "callsign", "squawk"} & set(out.columns))
+
+
+def test_lean_of_an_empty_frame_is_empty():
+    assert len(te.lean_positions(pd.DataFrame())) == 0

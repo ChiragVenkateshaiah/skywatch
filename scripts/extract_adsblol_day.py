@@ -34,10 +34,11 @@ def main(argv=None):
     ap.add_argument("--radius-nm", type=float, default=120.0)
     ap.add_argument("--far-nm", type=float, default=400.0)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--variant", default="prod", choices=["prod", "staging"])
     ap.add_argument("--limit", type=int, default=0, help="stop after N trace files (for trials)")
     a = ap.parse_args(argv)
     apt = (a.apt_lat, a.apt_lon)
-    parts = sorted(Path(a.src).glob(f"v{a.day}-planes-readsb-prod-0.tar.*"))
+    parts = sorted(Path(a.src).glob(f"v{a.day}-planes-readsb-{a.variant}-0.tar.*"))
     if not parts:
         sys.exit(f"no tar parts for {a.day} in {a.src}")
     day0 = pd.Timestamp(a.day.replace(".", "-"))

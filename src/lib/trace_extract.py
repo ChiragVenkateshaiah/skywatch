@@ -214,6 +214,21 @@ def silver_rows(p, apt, radius_nm: float, apt_icao: str = "KATL", source: str = 
     return df
 
 
+# ------------------------------------------------------------------------------------------------------------- lean profile
+LEAN_COLS = ("snapshot_ts", "icao", "ac_type", "lat", "lon", "alt_ft", "gs_kt", "track_deg", "vertical_rate_fpm", "sel_altitude_ft",
+             "dist_to_apt_nm", "heading_err_deg", "phase", "is_grounded", "source")
+
+
+def lean_positions(df: pd.DataFrame) -> pd.DataFrame:
+    """Storage profile for Unity Catalog (about 4 MB a day instead of 13): drop cruise rows; beyond 60 nm keep only rows that head
+    toward the airport (within 60 degrees) and are descending or level; drop identifying columns (registration, callsign, squawk)."""
+    if len(df) == 0:
+        return df
+    near = (df["dist_to_apt_nm"] <= 60) & (df["phase"] != "cruise")
+    mid = (df["dist_to_apt_nm"] > 60) & (df["heading_err_deg"] <= 60) & df["phase"].isin(["descent", "level"])
+    return df.loc[near | mid, list(LEAN_COLS)]
+
+
 # --------------------------------------------------------------------------------------------------------------------- far ring
 def far_points(p, apt):
     """(epoch, ring label, toward flag) arrays for minutes in a far ring; None if none."""
