@@ -25,3 +25,45 @@ A pass means "worth building a scoring notebook, a registration and a live test"
 
 ## Outputs
 A tested library (`src/lib/stacked_demand.py`: bin counting, exclusion-aware climatology and rates, feature assembly, ridge and LightGBM fit/predict wrappers, the replay judge input), a backtest script, and a results section appended here. The served Model 2 (v3) is not touched.
+
+## Results (2027-01-02; run once, exactly as planned; nothing tuned; script `analysis/zero_run_2027_01/stacked_backtest.py`, library on branch `feat/stacked-demand`)
+Nested leave-one-day-out on the 38 usable replay days, 13,884 (issue time, bin) rows per fold. **Historical replay; v9 is in-sample on 35 of the 38 days; the 3 unseen days are shown separately.**
+
+### Count accuracy (mean absolute error, arrivals per quarter-hour; bias in brackets)
+| Forecast | bin 0 (0 to 15 min) | bin 1 | bin 2 | bin 3 (45 to 60) |
+|---|---|---|---|---|
+| climatology (leave-one-day-out) | 3.150 (0.00) | 3.135 (0.00) | 3.129 (0.00) | 3.129 (0.00) |
+| feed alone, altitude filter | 2.339 (+0.11) | 13.679 (+12.41) | 10.946 (-10.95) | 11.020 (-11.02) |
+| **S1, ridge per bin** | 2.024 (0.00) | 2.809 (0.00) | 3.165 (0.00) | 3.162 (0.00) |
+| **S2, LightGBM (primary)** | **1.956** (+0.15) | **2.516** (-0.05) | **2.827** (-0.04) | **2.966** (-0.07) |
+- **S2 against the climatology: 37.9 %, 19.7 %, 9.7 % and 5.2 % lower error in the four bins.** It beats the climatology on **38 of 38 days in bin 0, 37 of 38 in bin 1** and 37 of 38 over all bins. The feed's +12 and -11 biases are gone (|bias| at most 0.15).
+- **The 3 days Model 1 never trained on** (n = 279 rows per bin): S2 1.943, 2.576, 2.924, 3.026 against climatology 3.401, 3.420, 3.364, 3.350: **42.9 %, 24.7 %, 13.1 % and 9.7 % lower**. No sign that the in-sample advantage for Model 1 inflated the result; if anything the gain is larger on unseen days.
+- S1 (linear) helps only the first two bins; S2 is better in all four.
+
+### The warning (frozen rule; AAR sweep; n beside every cell)
+38 days, over-capacity bins in brackets:
+| AAR | forecast | notifications | precision | recall | false alarms per day |
+|---|---|---|---|---|---|
+| 80 (423) | climatology | 67 | 0.66 | 0.22 | 0.61 |
+| 80 | feed alone, altitude filter | 248 | 0.49 | 0.42 | 3.32 |
+| 80 | **S2** | 63 | **0.84** (0.74 to 0.93) | **0.25** (0.19 to 0.30) | **0.26** |
+| 90 (239) | climatology | 23 | 0.61 | 0.10 | 0.24 |
+| 90 | feed alone, altitude filter | 154 | 0.33 | 0.28 | 2.74 |
+| 90 | **S2** | **4** | 0.75 (0.25 to 1.0) | **0.02** | 0.03 |
+| 60 (1,223) | climatology / S2 | 138 / 225 | 0.76 / 0.84 | 0.17 / 0.28 | 0.87 / 0.95 |
+| 100 to 130 | S2 | 0 | none | 0 | 0 |
+- At AAR 80 and 60 the stacked forecast **dominates the climatology** (higher precision, equal or higher recall, fewer false alarms). **At AAR 90 and above it is almost silent.**
+- **Why:** a mean forecast is regressed toward typical days. The S2 mean exceeds the AAR-90 capacity (22.5) in only **0.45 %** of (issue time, bin) pairs, while the actual count did in **5.7 %** (the climatology: 1.7 %); the largest S2 mean is 25.9 and the largest actual count is 36. The frozen rule warns when the **mean** of at least 2 of the next 4 bins is over capacity, which a good mean forecast rarely is. The rule, not the forecast, is the limit.
+
+## Verdict against the bars written before the run: **NOT MET (a miss), as written**
+| Bar | Result | Met |
+|---|---|---|
+| B1 accuracy: error at least 10 % lower on **every** bin, and lower on at least 24 of 38 days in bins 0 and 1 | 37.9, 19.7, **9.7, 5.2 %**; days won 38 and 37 | **no** (bin 2 by 0.3 points, bin 3 by 4.8) |
+| B2 calibration: |bias| at most 0.5 in every bin | 0.15, 0.05, 0.04, 0.07 | **yes** |
+| B3 warning at AAR 90: precision at least 0.5, recall at least 0.25, at most 1.0 false alarms a day | precision 0.75, **recall 0.02** (4 notifications), 0.03 a day | **no** |
+A miss is a miss: the bars are not changed after the fact. What is true at the same time: a large, consistent accuracy gain in the first 30 minutes on every day but one, confirmed on the 3 unseen days; a bias-free forecast; and a warning that is better than the climatology at AAR 60 and 80 and silent at 90 and above.
+
+## What this means and what it does not
+- **Model 2 v2 is worth having as a forecast**: 38 % and 20 % lower error in the first two quarter-hours, calibrated, with no live data needed beyond what `score_eta` already sees. It is a replay result; no scoring notebook, registration or live test exists.
+- **The warning rule is now the weak part.** To warn on overloads the forecast must speak about the **upper tail**, not the mean: for example a rule on the forecast's upper quantile or on the probability that a bin exceeds capacity, with the spread taken from the out-of-fold residuals (the Poisson spread used here is an assumption). That is a **new rule version** (`docs/M3_WARNING_PLAN.md` says rule values change only as a new logged version, and the Gate C definition forbids changing them after seeing a result): **not done, a decision for the user.** It is the natural next backtest, with bars written first.
+- Caveats: 38 days (one per month); actual counts are a lower bound on demand; the AAR is unverified; bins 2 and 3 gain little because Model 1 cannot see beyond about 40 minutes; v9 in-sample on 35 days (unseen days agree); hyperparameters fixed in advance, not tuned; the served Model 2 (v3) and the App are unchanged.

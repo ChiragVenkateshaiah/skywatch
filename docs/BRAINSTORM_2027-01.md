@@ -67,3 +67,6 @@ The historical-replay C2 backtest (`docs/GATE_C_BACKTEST_2027-01.md`) found that
 
 ## Update 2027-01-02 (later): idea 13 backtested
 `docs/FEED_BACKTEST_2027-01.md`: a feed of Model 1's predicted landings beats the climatology only in the first 15 minutes (count error 2.34 to 2.49 against 3.15 per bin) and is structurally invalid beyond (+13 overcount in bin 1, blind after 40 minutes). As a warning driver it raises recall at AAR 90 from 0.10 to 0.35 (0.44 with a hybrid) at the price of 3 to 4 false alarms a day. Next: a proper landing probability and a stacked Model 2 v2 (offline first).
+
+## Update 2027-01-02 (later still): stacked Model 2 v2 built and backtested
+`docs/STACKED_MODEL2_PLAN.md`: a stacked forecast (climatology plus the Model 1 feed, nested leave-one-day-out) cuts count error 38 % and 20 % in the first two quarter-hours, calibrated, and dominates the climatology as a warning driver at AAR 60 and 80. It **missed the bars written beforehand** (bin 2 at 9.7 %, warning recall 0.02 at AAR 90): a mean forecast rarely exceeds the capacity. Next candidate: a warning on the forecast's upper tail (a new rule version, user decision).

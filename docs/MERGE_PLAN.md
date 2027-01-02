@@ -70,3 +70,5 @@ Added 2026-12-31: row 17 `feat/window-asof` (after 13 `feat/fresh-aircraft`): th
 Added 2027-01-01: row 18 `feat/range-bands` (after 11 `feat/range-width`): range widths by predicted time, opt-in and inert until a band table exists. Full trial merge of all 14 branches: clean, 761 tests, `ruff` clean, `bundle validate` OK, deploy plan unchanged (3 to add, 3 to change, 0 to delete).
 
 Added 2027-01-01: row 19 `feat/app-redesign-caption` (after 16 `feat/app-redesign`): the data-driven range caption. Full trial merge of all 15 branches: clean, tests pass, `ruff` clean, `bundle validate` OK.
+
+Added 2027-01-02: row 20 `feat/stacked-demand` (after 12 `feat/m3-gate-b`): the stacked Model 2 v2 building blocks (pure library and tests only; nothing runs from it). Not yet trial-merged with the other branches.
